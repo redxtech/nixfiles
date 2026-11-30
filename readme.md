@@ -35,7 +35,7 @@ the workstation configuration uses niri, noctalia, fish, neovim, foot, firefox n
 ## packages
 
 <details>
-<summary>show 60 packages</summary>
+<summary>show 62 packages</summary>
 
 | package | version | description | upstream |
 | --- | --- | --- | --- |
@@ -47,33 +47,35 @@ the workstation configuration uses niri, noctalia, fish, neovim, foot, firefox n
 | [`deadlock-mod-manager`](packages/deadlock-mod-manager/package.nix) | `2.3.0` | Mod manager for the Valve game Deadlock | [source](https://github.com/deadlock-mod-manager/deadlock-mod-manager) |
 | [`deadlock-plus`](packages/deadlock-plus/package.nix) | `0.15.0` | Companion app for Deadlock with match stats, builds, and Discord presence | [source](https://github.com/deadlock-plus/deadlock-plus) |
 | [`docker-axi`](packages/axi/package.nix) | `0-unstable-2026-07-09` | Agent-facing Docker CLI for safe, token-efficient workflows | [source](https://github.com/thatdudealso/docker-axi) |
-| [`gh-axi`](packages/gh-axi/package.nix) | `0.1.51` | GitHub CLI wrapper optimized for autonomous agents | [source](https://github.com/kunchenguid/gh-axi) |
+| [`gh-axi`](packages/gh-axi/package.nix) | `0.1.52` | GitHub CLI wrapper optimized for autonomous agents | [source](https://github.com/kunchenguid/gh-axi) |
 | [`gws-axi`](packages/gws-axi/package.nix) | `0.37.0` | Agent-ergonomic CLI for Google Workspace | [source](https://github.com/JarvusInnovations/gws-axi) |
 | [`herdr`](packages/herdr/package.nix) | `0.9.5` | Terminal workspace manager for AI coding agents | [source](https://herdr.dev) |
 | [`himalaya-tui`](packages/himalaya-tui/package.nix) | `root-unstable-2026-11-08` | TUI to manage emails | [source](https://github.com/pimalaya/himalaya-tui) |
 | [`input-custom`](packages/input-custom/package.nix) | `1.2` | Input fonts with configurable selection, spacing, and letter forms | [source](https://input.djr.com/) |
 | [`kagi-mcp`](packages/kagi-mcp/package.nix) | `1.0.7` | MCP server for Kagi search and summarization | [source](https://github.com/kdcokenny/kagi-rs) |
-| [`karakeep-cli`](packages/karakeep-cli/package.nix) | `0.34.0` | Command-line interface for Karakeep | [source](https://github.com/karakeep-app/karakeep/tree/main/apps/cli) |
-| [`karakeep-mcp`](packages/karakeep-mcp/package.nix) | `0.34.0` | MCP server for Karakeep | [source](https://github.com/karakeep-app/karakeep/tree/main/apps/mcp) |
+| [`karakeep-cli`](packages/karakeep-cli/package.nix) | `0.35.0` | Command-line interface for Karakeep | [source](https://github.com/karakeep-app/karakeep/tree/main/apps/cli) |
+| [`karakeep-mcp`](packages/karakeep-mcp/package.nix) | `0.35.0` | MCP server for Karakeep | [source](https://github.com/karakeep-app/karakeep/tree/main/apps/mcp) |
 | [`kubernetes-axi`](packages/axi/package.nix) | `0-unstable-2026-07-11` | Agent-facing Kubernetes CLI for safe, token-efficient workflows | [source](https://github.com/thatdudealso/kubernetes-axi) |
-| [`mcp-remote`](packages/mcp-remote/package.nix) | `0.16.6` | Remote proxy for Model Context Protocol clients | [source](https://github.com/geelen/mcp-remote) |
+| [`mcp-remote`](packages/mcp-remote/package.nix) | `0.17.2` | Remote proxy for Model Context Protocol clients | [source](https://github.com/geelen/mcp-remote) |
 | [`minicava`](packages/minicava/package.nix) | `0-unstable-2023-01-28` | A miniature cava sound visualizer | [source](https://github.com/Misterio77/minicava) |
 | [`moondeck-buddy`](packages/moondeck-buddy/package.nix) | `1.11.0` | Helper to work with moonlight on a steamdeck | [source](https://github.com/FrogTheFrog/moondeck-buddy) |
-| [`moshi`](packages/moshi/package.nix) | `0.4.55` | Daemon and CLI that bridges AI coding agents to the Moshi mobile app | [source](https://getmoshi.app) |
+| [`moshi`](packages/moshi/package.nix) | `0.4.68` | Daemon and CLI that bridges AI coding agents to the Moshi mobile app | [source](https://getmoshi.app) |
+| [`mouse-debounce`](packages/mouse-debounce/package.nix) | `0.2.5` | Mouse button debounce daemon for Linux | [source](https://github.com/mishl-dev/mouse-debounce) |
 | [`nix-inspect`](packages/nix-inspect/package.nix) | `unversioned` | lists the nix store packages represented in the current PATH | — |
 | [`papra-cli`](packages/papra-cli/package.nix) | `0.2.6` | Command-line interface for the Papra document management platform | [source](https://github.com/papra-hq/papra) |
 | [`pg-axi`](packages/axi/package.nix) | `0.1.2` | Agent-facing PostgreSQL CLI for safe, token-efficient workflows | [source](https://github.com/thatdudealso/pg-axi) |
-| [`pi-acp`](packages/pi-acp/package.nix) | `0.0.34` | ACP adapter for the pi coding agent | [source](https://github.com/svkozak/pi-acp) |
-| [`pitty`](packages/pitty/package.nix) | `0.6.54` | OpenTUI frontend for the Pi coding agent | [source](https://github.com/mistrjirka/PiTTy) |
+| [`pi-acp`](packages/pi-acp/package.nix) | `0.0.35` | ACP adapter for the pi coding agent | [source](https://github.com/svkozak/pi-acp) |
+| [`pitty`](packages/pitty/package.nix) | `1.2.28` | OpenTUI frontend for the Pi coding agent | [source](https://github.com/mistrjirka/PiTTy) |
 | [`plex-pass`](packages/plex-pass/package.nix) | `1.43.5.11079-b3b13e506` | Media library streaming server | [source](https://plex.tv/) |
 | [`plex-pass-raw`](packages/plex-pass/package.nix) | `1.43.5.11079-b3b13e506` | Media library streaming server | [source](https://plex.tv/) |
-| [`portop`](packages/portop/package.nix) | `0.4.0` | TUI for inspecting and controlling processes that use network ports | [source](https://github.com/padovanl/portop) |
+| [`portop`](packages/portop/package.nix) | `0.4.1` | TUI for inspecting and controlling processes that use network ports | [source](https://github.com/padovanl/portop) |
+| [`ramwho`](packages/ramwho/package.nix) | `0.1.0` | Terminal process monitor that groups memory usage by application | [source](https://github.com/giladashubham/ramwho) |
 | [`reboot-to-windows`](packages/reboot-to-windows/package.nix) | `1.5` | desktop launcher that reboots directly into windows | [source](https://github.com/Wartybix/Reboot-To-Windows) |
 | [`secretspec`](packages/secretspec/package.nix) | `0.21.1` | Declarative secrets, every environment, any provider | [source](https://github.com/cachix/secretspec) |
 | [`strava-mcp`](packages/strava-mcp/package.nix) | `1.2.1` | MCP server for the Strava API | [source](https://github.com/r-huijts/strava-mcp) |
-| [`super-productivity-mcp`](packages/super-productivity-mcp/package.nix) | `1.8.0` | MCP server for managing Super Productivity through AI assistants | [source](https://github.com/b0x42/Super-Productivity-MCP) |
+| [`super-productivity-mcp`](packages/super-productivity-mcp/package.nix) | `1.8.2` | MCP server for managing Super Productivity through AI assistants | [source](https://github.com/b0x42/Super-Productivity-MCP) |
 | [`sysdvr`](packages/sysdvr/package.nix) | `6.3` | Nintendo Switch game streaming client | [source](https://github.com/exelix11/SysDVR) |
-| [`voxtype-full`](packages/voxtype-full/package.nix) | `1.2.2` | Push-to-talk voice-to-text for Wayland | [source](https://github.com/peteonrails/voxtype) |
+| [`voxtype-full`](packages/voxtype-full/package.nix) | `1.3.2` | Push-to-talk voice-to-text for Wayland | [source](https://github.com/peteonrails/voxtype) |
 | [`wt-herdr`](packages/wt-herdr/package.nix) | `0-unstable-2026-06-14` | herdr agent orchestration for worktrunk worktrees | [source](https://github.com/mattarau/wt-herdr) |
 
 <details>
@@ -106,8 +108,8 @@ the workstation configuration uses niri, noctalia, fish, neovim, foot, firefox n
 | [`home-assistant-components-var`](packages/home-assistant/components/var/package.nix) | `0.15.6` | A custom Home Assistant component for declaring and setting generic variable entities dynamically. | [source](https://github.com/snarky-snark/home-assistant-variables) |
 | [`home-assistant-lovelace-bubble-card`](packages/home-assistant/lovelace/bubble-card/package.nix) | `3.4.3` | Bubble Card is a minimalist card collection for Home Assistant with a nice pop-up touch. | [source](https://github.com/Clooos/Bubble-Card) |
 | [`home-assistant-lovelace-card-tools`](packages/home-assistant/lovelace/card-tools/package.nix) | `11` | A collection of tools for other lovelace plugins to use | [source](https://github.com/thomasloven/lovelace-card-tools) |
-| [`home-assistant-lovelace-config-template-card`](packages/home-assistant/lovelace/config-template-card/package.nix) | `1.3.6` | Templatable Lovelace Configurations | [source](https://github.com/iantrich/config-template-card) |
-| [`home-assistant-lovelace-custom-brand-icons`](packages/home-assistant/lovelace/custom-brand-icons/package.nix) | `2026.11.2` | Custom brand icons for Home Assistant | [source](https://github.com/elax46/custom-brand-icons) |
+| [`home-assistant-lovelace-config-template-card`](packages/home-assistant/lovelace/config-template-card/package.nix) | `2.3.0` | Templatable Lovelace Configurations | [source](https://github.com/iantrich/config-template-card) |
+| [`home-assistant-lovelace-custom-brand-icons`](packages/home-assistant/lovelace/custom-brand-icons/package.nix) | `2026.11.3` | Custom brand icons for Home Assistant | [source](https://github.com/elax46/custom-brand-icons) |
 | [`home-assistant-lovelace-grid-remote-card`](packages/home-assistant/lovelace/grid-remote-card/package.nix) | `1.8.0` | Customizable TV and media remote control card for Home Assistant | [source](https://github.com/thecodingdad/grid-remote-card) |
 | [`home-assistant-lovelace-ha-firemote`](packages/home-assistant/lovelace/ha-firemote/package.nix) | `4.1.9` | Apple TV, Amazon Fire TV, Fire streaming stick, Chromecast, NVIDIA Shield, onn., Roku, Xiaomi Mi, and Android TV remote control card for Home Assistant | [source](https://github.com/PRProd/HA-Firemote) |
 | [`home-assistant-lovelace-horizon-card`](packages/home-assistant/lovelace/horizon-card/package.nix) | `1.5.3` | Sun Card successor: Visualize the position of the Sun over the horizon. | [source](https://github.com/rejuvenate/lovelace-horizon-card) |
