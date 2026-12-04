@@ -16,11 +16,11 @@
         in
         stdenvNoCC.mkDerivation rec {
           pname = "config-template-card";
-          version = "1.3.6";
+          version = "2.3.0";
 
           src = fetchurl {
             url = "https://github.com/iantrich/config-template-card/releases/download/${version}/config-template-card.js";
-            hash = "sha256-7O48fgoQkg6aQy3i5/H5UGrnQkJelXQdGDW71N6lbC4=";
+            hash = "sha256-XvLwpd/EUklvV5vSlcQZ2Gl/YmNJdlG4lBLm/AsZmBA=";
           };
 
           passthru.updateScript = packageUpdateScripts.githubRelease;

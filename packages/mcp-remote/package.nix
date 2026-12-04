@@ -20,13 +20,13 @@
             ;
 
           pname = "mcp-remote";
-          version = "0.16.6";
+          version = "0.17.2";
 
           src = fetchFromGitHub {
             owner = "geelen";
             repo = "mcp-remote";
             rev = "v${version}";
-            hash = "sha256-DQGo8IegqRFNNhyOC3isRc1WHH9GIoFiKvKfpF27H98=";
+            hash = "sha256-dcJzBgwo1EUTPcrCPgyAdZLjGTkO97l3AgfZzDahxl8=";
           };
         in
         stdenvNoCC.mkDerivation {
