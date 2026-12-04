@@ -30,6 +30,7 @@
         config,
         pkgs,
         lib,
+        self',
         ...
       }:
       {
@@ -62,9 +63,10 @@
           "${config.programs.nixcord.equibop.package}/share/applications/equibop.desktop"
         ];
 
-        home.packages = with pkgs; [
-          element-desktop
-          signal-desktop
+        home.packages = [
+          pkgs.element-desktop
+          pkgs.signal-desktop
+          self'.packages.sunbird
         ];
 
         # disable until i find a good theme
