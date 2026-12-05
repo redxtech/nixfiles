@@ -13,6 +13,8 @@
       {
         imports = [ inputs.spicetify-nix.homeManagerModules.spicetify ];
 
+        home.packages = [ pkgs.spotifast ];
+
         programs.spicetify =
           let
             spicePkgs = inputs'.spicetify-nix.legacyPackages;

@@ -13,7 +13,7 @@
             in
             lib.mkForce "${fonts.monospace.name}:size=${size}:weight=bold, Symbols Nerd Font:size=${size}";
 
-          # re-enable if niri starts using uwsm
+          # re-enable if the session starts using uwsm
           # main.launch-prefix = "${pkgs.app2unit}/bin/app2unit --fuzzel-compat --";
         };
       };

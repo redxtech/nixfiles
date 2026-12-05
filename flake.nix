@@ -13,13 +13,11 @@
 
   nixConfig = {
     extra-substituters = [
-      "https://niri-epireyn.cachix.org"
       "https://nyx-cache.chaotic.cx"
       "https://noctalia.cachix.org"
       "https://cache.numtide.com"
     ];
     extra-trusted-public-keys = [
-      "niri-epireyn.cachix.org-1:tlVyFN7CtsDT+ZcLPS+ekFWeT1X6X4OqvWqbBMyIzFA="
       "nyx-cache.chaotic.cx:dJxTrgMC3V3cFfyIiBQDQorG6k1LsqurH/srpMSq7qk="
       "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
       "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
@@ -73,7 +71,6 @@
     keymasq.url = "github:nyrda/keymasq";
     llm-agents.url = "github:numtide/llm-agents.nix";
     luciole.url = "github:noctalia-dev/luciole";
-    niri.url = "github:epireyn/niri-flake";
     nix-autobahn = {
       url = "github:lassulus/nix-autobahn";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -106,9 +103,6 @@
       url = "github:redxtech/tu";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    xremap = {
-      url = "github:xremap/nix-flake";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    umbriel.url = "github:noctalia-dev/umbriel/cachix";
   };
 }

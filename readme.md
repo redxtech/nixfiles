@@ -19,7 +19,7 @@ this repository contains the nixOS and home-manager configuration for my systems
 - CI through omnix, github actions, and cachix
 - custom packages, modules, services, scripts, and nix library functions
 
-the workstation configuration uses niri, noctalia, fish, neovim, foot, firefox nightly, and tailscale.
+the workstation configuration uses umbriel, noctalia, fish, neovim, foot, firefox nightly, and tailscale.
 
 ## structure
 
@@ -165,4 +165,4 @@ the SOPS rules encrypt secrets for the required user, yubikey, host, and github 
 
 ![clean](https://i.postimg.cc/W49H919Z/clean.png)
 
-these screenshots show the current niri desktop as of august 2026.
+these screenshots show the niri desktop from august 2026.

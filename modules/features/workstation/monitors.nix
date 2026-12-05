@@ -139,7 +139,8 @@
               };
           in
           {
-            enable = true;
+            # keep the profile dormant until native dock hotplug passes its trial
+            enable = false;
 
             systemdTarget = "graphical-session.target";
 

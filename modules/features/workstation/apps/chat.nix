@@ -59,8 +59,8 @@
         home.file."${config.programs.nixcord.equibop.configDir}/settings/settings.json".enable =
           lib.mkForce false;
 
-        xdg.autostart.entries = [
-          "${config.programs.nixcord.equibop.package}/share/applications/equibop.desktop"
+        workstation.autostart.commands = [
+          [ (lib.getExe self'.packages.sunbird) ]
         ];
 
         home.packages = [

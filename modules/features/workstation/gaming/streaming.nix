@@ -67,21 +67,6 @@
                 auto-detach = "false";
                 wait-all = "false";
               })
-              # TODO: test this
-              {
-                name = "Desktop (Resized)";
-                prep-cmd = [
-                  {
-                    do = ''
-                      ${lib.getExe pkgs.bash} -c "${lib.getExe pkgs.wlr-randr} --output ${primaryMonitor} --mode \"''${SUNSHINE_CLIENT_WIDTH}x''${SUNSHINE_CLIENT_HEIGHT}@''${SUNSHINE_CLIENT_FPS}\""
-                    '';
-                    undo = "${lib.getExe' pkgs.kanshi "kanshictl"} switch default";
-                  }
-                ];
-                # exclude-global-prep-cmd = "false";
-                # auto-detach = "true";
-                image-path = "desktop-alt.png";
-              }
             ];
           };
 

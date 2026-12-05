@@ -24,7 +24,6 @@
       den.aspects.mouse
       den.aspects.picker
       den.aspects.power
-      den.aspects.remaps
       den.aspects.screenshot
       den.aspects.scripts
       den.aspects.xdg

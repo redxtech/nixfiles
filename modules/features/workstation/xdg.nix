@@ -1,5 +1,3 @@
-{ inputs, self, ... }:
-
 {
   den.aspects.xdg = {
     nixos =
@@ -8,10 +6,10 @@
         xdg.portal = {
           xdgOpenUsePortal = true;
 
-          extraPortals = with pkgs; [
-            xdg-desktop-portal-gnome
-            xdg-desktop-portal-gtk
-            gnome-keyring
+          # the upstream module supplies the paired capture portal and GTK
+          extraPortals = [
+            pkgs.xdg-desktop-portal-gnome
+            pkgs.gnome-keyring
           ];
 
           config = {
@@ -25,18 +23,21 @@
                 "luciole"
                 "gtk"
               ];
-              "org.freedesktop.impl.portal.ScreenCast" = [ "gnome" ];
+              "org.freedesktop.impl.portal.ScreenCast" = [ "umbriel" ];
+              "org.freedesktop.impl.portal.Screenshot" = [ "umbriel" ];
               "org.freedesktop.impl.portal.Secret" = [ "gnome-keyring" ];
             };
 
-            # niri's desktop-specific file takes precedence over the shared defaults
-            niri = {
+            # desktop-specific portal files replace the common file
+            umbriel = {
               default = [
                 "gnome"
                 "gtk"
               ];
               "org.freedesktop.impl.portal.Access" = [ "gtk" ];
               "org.freedesktop.impl.portal.Notification" = [ "gtk" ];
+              "org.freedesktop.impl.portal.ScreenCast" = [ "umbriel" ];
+              "org.freedesktop.impl.portal.Screenshot" = [ "umbriel" ];
               "org.freedesktop.impl.portal.Secret" = [
                 "oo7-portal"
                 "gnome-keyring"

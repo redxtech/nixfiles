@@ -9,53 +9,39 @@
       ...
     }:
     {
-      programs.niri.settings.binds =
+      programs.umbriel.settings.keybinds =
         let
-          noctalia =
-            cmd:
-            [
-              "noctalia"
-              "msg"
-            ]
-            ++ (lib.splitString " " cmd);
+          noctalia = cmd: "spawn noctalia msg ${cmd}";
         in
         lib.mkMerge [
           # launchers
           (
             let
-              footclient = "${config.programs.foot.package}/bin/footclient";
-              kitty = [
-                (lib.getExe config.programs.kitty.package)
-                "--single-instance"
-              ];
+              foot = config.programs.foot.package;
+              kitty = lib.getExe config.programs.kitty.package;
             in
             {
-              "Mod+Return".action.spawn = footclient;
-              "Mod+Shift+Return".action.spawn = [
-                "${footclient}"
-                "--app-id=footclient_float"
-              ];
-              "Mod+Ctrl+Return".action.spawn = kitty;
-              "Mod+Ctrl+Shift+Return".action.spawn = kitty ++ [
-                "--class"
-                "kitty_float"
-              ];
+              "Mod+Return" = "spawn ${lib.getExe' foot "footclient"}";
+              "Mod+Ctrl+Return" = "spawn ${kitty} --single-instance";
+              # give the compositor a new process to associate with its floating launch token
+              "Mod+Shift+Return" = "spawn-floating ${lib.getExe foot}";
+              "Mod+Ctrl+Shift+Return" = "spawn-floating ${kitty}";
 
-              "Mod+W".action.spawn = lib.getExe config.programs.firefox.package;
-              "Mod+G".action.spawn = [
-                (lib.getExe' pkgs.xdg-utils "xdg-open")
-                config.home.homeDirectory
-              ];
-              "Mod+N".action.spawn = [
-                (lib.getExe config.programs.obsidian.package)
-                "eval"
-                "code=const win=require('electron').remote.getCurrentWindow(); win.isMinimized() ? win.restore() : win.show(); win.focus()"
-              ];
+              "Mod+W" = "spawn ${lib.getExe config.programs.firefox.package}";
+              "Mod+G" =
+                "spawn ${lib.getExe' pkgs.xdg-utils "xdg-open"} ${lib.escapeShellArg config.home.homeDirectory}";
+              "Mod+N" = "spawn ${
+                lib.escapeShellArgs [
+                  (lib.getExe config.programs.obsidian.package)
+                  "eval"
+                  "code=const win=require('electron').remote.getCurrentWindow(); win.isMinimized() ? win.restore() : win.show(); win.focus()"
+                ]
+              }";
 
-              "Mod+Space".action.spawn = lib.getExe config.programs.fuzzel.package;
-              "Mod+Shift+Space".action.spawn = noctalia "panel-toggle launcher";
-              "Mod+C".action.spawn = noctalia "panel-toggle clipboard";
-              "Mod+Ctrl+L".action.spawn = noctalia "session lock";
+              "Mod+Space" = "spawn ${lib.getExe config.programs.fuzzel.package}";
+              "Mod+Shift+Space" = noctalia "panel-toggle launcher";
+              "Mod+C" = noctalia "panel-toggle clipboard";
+              "Mod+Ctrl+L" = noctalia "session lock";
 
               # TODO: add Mod+M for ndrop btop and Mod+Shift+W for choosing a wallpaper
             }
@@ -63,206 +49,153 @@
 
           # system
           {
-            "Mod+Backspace".action.spawn = lib.getExe config.scripts.scripts.powermenu;
-            "Mod+Shift+Backspace".action.spawn = noctalia "panel-toggle session";
-            "Mod+Shift+E".action.quit = { };
-            "Mod+Shift+P".action.power-off-monitors = { };
-            "Mod+Shift+Slash".action.show-hotkey-overlay = { };
+            "Mod+Backspace" = "spawn ${lib.getExe config.scripts.scripts.powermenu}";
+            "Mod+Shift+Backspace" = noctalia "panel-toggle session";
+            "Mod+Shift+E" = {
+              action = "session-quit";
+              repeat = false;
+            };
+            "Mod+Shift+P" = "dpms-off";
+            "Mod+Shift+Slash" = "cheatsheet-open";
           }
 
           # window manipulation
           {
-            "Mod+Q".action.close-window = { };
+            "Mod+Q" = {
+              action = "window-close";
+              repeat = false;
+            };
+            "Mod+F" = "window-toggle-fullscreen";
+            # "Mod+Shift+F" = "window-toggle-windowed-fullscreen"; # TODO: enable when pr is merged (https://github.com/noctalia-dev/umbriel/pull/936)
+            "Mod+M" = "window-toggle-maximize";
+            "Mod+Shift+M" = "window-toggle-maximize-to-edges";
+            "Mod+R" = "window-cycle-primary-extent";
+            "Mod+Shift+R" = "window-cycle-secondary-extent";
 
-            "Mod+F".action.fullscreen-window = { };
-            "Mod+Shift+F".action.toggle-windowed-fullscreen = { };
-            "Mod+M".action.maximize-column = { };
-            "Mod+Shift+M".action.maximize-window-to-edges = { };
-            "Mod+R".action.switch-preset-column-width = { };
-            "Mod+Shift+R".action.switch-preset-window-height = { };
+            "Mod+S" = "window-toggle-floating";
+            "Mod+T" = "column-toggle-tabbed";
+            "Mod+Comma" = "window-consume-or-expel-left";
+            "Mod+Period" = "window-consume-or-expel-right";
+            "Mod+Y" = "window-toggle-pinned";
 
-            "Mod+S".action.toggle-window-floating = { };
-            "Mod+T".action.toggle-column-tabbed-display = { };
-            "Mod+Comma".action.consume-window-into-column = { };
-            "Mod+Period".action.expel-window-from-column = { };
-            "Mod+Y".action.spawn = [
-              (lib.getExe pkgs.nirius)
-              "toggle-follow-mode"
-            ];
+            "Mod+grave" = {
+              action = "overview-toggle";
+              repeat = false;
+            };
 
-            "Mod+grave".action.toggle-overview = { };
-
-            # Finer width adjustments.
-            # This command can also:
-            # * set width in pixels: "1000"
-            # * adjust width in pixels: "-5" or "+5"
-            # * set width as a percentage of screen width: "25%"
-            # * adjust width as a percentage of screen width: "-10%" or "+10%"
-            # Pixel sizes use logical, or scaled, pixels. I.e. on an output with scale 2.0,
-            # set-column-width "100" will make the column occupy 200 physical screen pixels.
-            "Mod+Minus".action.set-column-width = "-10%";
-            "Mod+Equal".action.set-column-width = "+10%";
-
-            # Finer height adjustments when in column with other windows.
-            "Mod+Shift+Minus".action.set-window-height = "-10%";
-            "Mod+Shift+Equal".action.set-window-height = "+10%";
-
+            "Mod+Minus" = "window-modify-primary-extent -0.1";
+            "Mod+Equal" = "window-modify-primary-extent +0.1";
+            "Mod+Shift+Minus" = "window-modify-secondary-extent -0.1";
+            "Mod+Shift+Equal" = "window-modify-secondary-extent +0.1";
           }
 
           # navigation
           {
-            "Mod+H".action.focus-column-or-monitor-left = { };
-            "Mod+J".action.focus-window-or-workspace-down = { };
-            "Mod+K".action.focus-window-or-workspace-up = { };
-            "Mod+L".action.focus-column-or-monitor-right = { };
-            "Mod+Left".action.focus-column-left = { };
-            "Mod+Down".action.focus-window-down = { };
-            "Mod+Up".action.focus-window-up = { };
-            "Mod+Right".action.focus-column-right = { };
+            "Mod+H" = "window-focus-or-output-left";
+            "Mod+J" = "window-focus-or-workspace-down";
+            "Mod+K" = "window-focus-or-workspace-up";
+            "Mod+L" = "window-focus-or-output-right";
+            "Mod+Left" = "window-focus-left";
+            "Mod+Down" = "window-focus-down";
+            "Mod+Up" = "window-focus-up";
+            "Mod+Right" = "window-focus-right";
 
-            "Mod+Shift+H".action.move-column-left = { };
-            "Mod+Shift+J".action.move-window-down-or-to-workspace-down = { };
-            "Mod+Shift+K".action.move-window-up-or-to-workspace-up = { };
-            "Mod+Shift+L".action.move-column-right = { };
-            "Mod+Shift+Left".action.move-column-left = { };
-            "Mod+Shift+Down".action.move-window-down = { };
-            "Mod+Shift+Up".action.move-window-up = { };
-            "Mod+Shift+Right".action.move-column-right = { };
+            "Mod+Alt+H" = "column-focus-tab-previous";
+            "Mod+Alt+J" = "column-focus-tab-next";
+            "Mod+Alt+K" = "column-focus-tab-previous";
+            "Mod+Alt+L" = "column-focus-tab-next";
 
-            "Mod+Home".action.focus-column-first = { };
-            "Mod+End".action.focus-column-last = { };
-            "Mod+Shift+Home".action.move-column-to-first = { };
-            "Mod+Shift+End".action.move-column-to-last = { };
+            "Mod+Shift+H" = "window-swap-left";
+            "Mod+Shift+J" = "window-move-or-workspace-down";
+            "Mod+Shift+K" = "window-move-or-workspace-up";
+            "Mod+Shift+L" = "window-swap-right";
+            "Mod+Shift+Left" = "column-move-left";
+            "Mod+Shift+Down" = "window-move-down";
+            "Mod+Shift+Up" = "window-move-up";
+            "Mod+Shift+Right" = "column-move-right";
 
-            # "Mod+Ctrl+H".action.focus-monitor-left = { };
-            # "Mod+Ctrl+J".action.focus-monitor-down = { };
-            # "Mod+Ctrl+K".action.focus-monitor-up = { };
-            # "Mod+Ctrl+L".action.focus-monitor-right = { };
-            "Mod+Ctrl+Left".action.focus-monitor-left = { };
-            "Mod+Ctrl+Down".action.focus-monitor-down = { };
-            "Mod+Ctrl+Up".action.focus-monitor-up = { };
-            "Mod+Ctrl+Right".action.focus-monitor-right = { };
+            "Mod+Home" = "column-focus-first";
+            "Mod+End" = "column-focus-last";
+            "Mod+Shift+Home" = "column-move-to-first";
+            "Mod+Shift+End" = "column-move-to-last";
 
-            # "Mod+Shift+Ctrl+H".action.move-column-to-monitor-left = { };
-            # "Mod+Shift+Ctrl+J".action.move-column-to-monitor-down = { };
-            # "Mod+Shift+Ctrl+K".action.move-column-to-monitor-up = { };
-            # "Mod+Shift+Ctrl+L".action.move-column-to-monitor-right = { };
-            "Mod+Shift+Ctrl+Left".action.move-column-to-monitor-left = { };
-            "Mod+Shift+Ctrl+Down".action.move-column-to-monitor-down = { };
-            "Mod+Shift+Ctrl+Up".action.move-column-to-monitor-up = { };
-            "Mod+Shift+Ctrl+Right".action.move-column-to-monitor-right = { };
+            "Mod+O" = "output-focus-next";
+            "Mod+Shift+O" = "window-move-to-output-next";
+            "Mod+Ctrl+Left" = "output-focus-left";
+            "Mod+Ctrl+Down" = "output-focus-down";
+            "Mod+Ctrl+Up" = "output-focus-up";
+            "Mod+Ctrl+Right" = "output-focus-right";
 
-            "Mod+Page_Down".action.focus-workspace-down = { };
-            "Mod+Page_Up".action.focus-workspace-up = { };
-            "Mod+U".action.focus-workspace-down = { };
-            "Mod+I".action.focus-workspace-up = { };
-            "Mod+Ctrl+Page_Down".action.move-column-to-workspace-down = { };
-            "Mod+Ctrl+Page_Up".action.move-column-to-workspace-up = { };
-            "Mod+Ctrl+U".action.move-column-to-workspace-down = { };
-            "Mod+Ctrl+I".action.move-column-to-workspace-up = { };
+            "Mod+Ctrl+Shift+Left" = "column-move-to-output-left";
+            "Mod+Ctrl+Shift+Down" = "column-move-to-output-down";
+            "Mod+Ctrl+Shift+Up" = "column-move-to-output-up";
+            "Mod+Ctrl+Shift+Right" = "column-move-to-output-right";
 
-            "Mod+Shift+Page_Down".action.move-workspace-down = { };
-            "Mod+Shift+Page_Up".action.move-workspace-up = { };
-            "Mod+Shift+U".action.move-workspace-down = { };
-            "Mod+Shift+I".action.move-workspace-up = { };
-
-            # You can bind mouse wheel scroll ticks using the following syntax.
-            # These binds will change direction based on the natural-scroll setting.
-            #
-            # To avoid scrolling through workspaces really fast, you can use
-            # the cooldown-ms property. The bind will be rate-limited to this value.
-            # You can set a cooldown on any bind, but it's most useful for the wheel.
-            "Mod+WheelScrollDown" = {
-              cooldown-ms = 150;
-              action.focus-workspace-down = { };
+            "Mod+WheelDown" = {
+              action = "workspace-next";
+              cooldown_ms = 150;
             };
-            "Mod+WheelScrollUp" = {
-              cooldown-ms = 150;
-              action.focus-workspace-up = { };
+            "Mod+WheelUp" = {
+              action = "workspace-previous";
+              cooldown_ms = 150;
             };
-            "Mod+Ctrl+WheelScrollDown" = {
-              cooldown-ms = 150;
-              action.move-column-to-workspace-down = { };
+            "Mod+Ctrl+WheelDown" = {
+              action = "column-move-to-workspace-next";
+              cooldown_ms = 150;
             };
-            "Mod+Ctrl+WheelScrollUp" = {
-              cooldown-ms = 150;
-              action.move-column-to-workspace-up = { };
+            "Mod+Ctrl+WheelUp" = {
+              action = "column-move-to-workspace-previous";
+              cooldown_ms = 150;
             };
-
-            "Mod+WheelScrollRight".action.focus-column-right = { };
-            "Mod+WheelScrollLeft".action.focus-column-left = { };
-            "Mod+Ctrl+WheelScrollRight".action.move-column-right = { };
-            "Mod+Ctrl+WheelScrollLeft".action.move-column-left = { };
+            "Mod+WheelRight" = "window-focus-right";
+            "Mod+WheelLeft" = "window-focus-left";
+            "Mod+Ctrl+WheelRight" = "column-move-right";
+            "Mod+Ctrl+WheelLeft" = "column-move-left";
           }
 
-          # workspaces are referenced by name, not index, because niri's
-          # workspace indices are per-monitor - index-based binds can't reach
-          # workspaces on other monitors, while a name jumps straight to it.
-
-          # indexed workspace binds
-          # Mod+[1-9,0] to focus the workspace with that number
-          # Mod+Shift+[1-9,0] to move column to the workspace with that number
+          # names keep the same destinations across outputs
           (
             let
-              # number 10 maps to the 0 key
               key = number: toString (lib.mod number 10);
               workspaces = lib.concatMap (monitor: monitor.workspaces) host.settings.monitors.monitors;
-              indexed = lib.concatMap (workspace: [
+            in
+            builtins.listToAttrs (
+              lib.concatMap (workspace: [
                 {
                   name = "Mod+${key workspace.number}";
-                  value.action.focus-workspace = workspace.name;
+                  value = "workspace-switch --name ${lib.escapeShellArg workspace.name}";
                 }
                 {
                   name = "Mod+Shift+${key workspace.number}";
-                  value.action.move-column-to-workspace = [
-                    { focus = false; }
-                    workspace.name
-                  ];
+                  value = "window-move-to-workspace-silent --name ${lib.escapeShellArg workspace.name}";
                 }
-              ]) workspaces;
-            in
-            builtins.listToAttrs indexed
+              ]) workspaces
+            )
           )
 
           # screenshots
           (
             let
+              directory = lib.escapeShellArg "${config.xdg.userDirs.pictures}/screenshots";
+              path = "${directory}/$(date +%Y/%Y-%m-%d_%H-%M-%S).png";
+              preparePath = "spawn file=${path} && mkdir -p \"\${file%/*}\"";
               wayshot = lib.getExe pkgs.wayshot;
-              path = config.xdg.userDirs.pictures + "/screenshots/$(date +%Y)/$(date +%Y-%m-%d_%H-%M-%S).png";
-              toSatty = " | ${lib.getExe pkgs.satty} -f -";
-              mkScreenshot =
-                {
-                  edit ? false,
-                  select ? true,
-                }:
-                let
-                  primaryMonitor = lib.head (lib.filter (m: m.primary) host.settings.monitors.monitors);
-                  region = if select then "--geometry" else "--output ${primaryMonitor.name}";
-                  area = if select then "select" else "monitor";
-                  suffix = lib.optionalString edit "-edit";
-                  script-name = "screenshot-${area}${suffix}";
-                in
-                pkgs.writeShellScriptBin script-name ''
-                  mkdir -p ${config.xdg.userDirs.pictures}/screenshots/$(date +%Y)
-                  ${wayshot} --clipboard ${path} ${region} ${lib.optionalString edit toSatty}
-                '';
+              capture = options: "${preparePath} && ${wayshot} --clipboard \"$file\" ${options} > /dev/null";
+              # bypass the clipboard setting so the stream closes after capture
+              annotate =
+                options:
+                "${preparePath} && ${wayshot} --config /dev/null --silent --cursor - ${options} | ${lib.getExe pkgs.satty} -f - --output-filename \"$file\"";
+              primary = lib.head (lib.filter (m: m.primary) host.settings.monitors.monitors);
+              primaryOutput = "--output ${lib.escapeShellArg primary.name}";
+              captureOptions = "--save-to-file --copy-to-clipboard --no-annotate --no-pipe-to-command --no-append-mode-suffix --directory ${directory} --filename-pattern '%Y/%Y-%m-%d_%H-%M-%S' --format png";
             in
             {
-              "Print".action.spawn-sh = lib.getExe (mkScreenshot { });
-              "Mod+Print".action.spawn-sh = lib.getExe (mkScreenshot {
-                edit = true;
-              });
-
-              "Shift+Print".action.spawn-sh = lib.getExe (mkScreenshot {
-                select = false;
-              });
-              "Mod+Shift+Print".action.spawn-sh = lib.getExe (mkScreenshot {
-                select = false;
-                edit = true;
-              });
-
-              "Ctrl+Print".action.screenshot-screen = { };
-              "Alt+Print".action.screenshot-window = { };
+              "Print" = capture "--geometry"; # default screenshot: select area
+              "Mod+Print" = annotate "--geometry"; # select area + modify result
+              "Shift+Print" = capture primaryOutput; # capture main monitor
+              "Mod+Shift+Print" = annotate primaryOutput; # capture main monitor + modify result
+              "Ctrl+Print" = noctalia "screenshot-fullscreen ${captureOptions} --show-cursor"; # capture current monitor
+              "Alt+Print" = noctalia "screenshot-window ${captureOptions} --no-show-cursor"; # capture current window
             }
           )
 
@@ -272,16 +205,8 @@
               vox = lib.getExe self'.packages.voxtype-full;
             in
             {
-              "Mod+V".action.spawn = [
-                vox
-                "record"
-                "toggle"
-              ];
-              "Mod+Shift+V".action.spawn = [
-                vox
-                "record"
-                "stop"
-              ];
+              "Mod+V" = "spawn ${vox} record toggle";
+              "Mod+Shift+V" = "spawn ${vox} record stop";
             }
           )
 
@@ -289,12 +214,10 @@
           (
             let
               playerctl = player: action: {
-                action.spawn = [
-                  (lib.getExe pkgs.playerctl)
-                ]
-                ++ lib.optional (player != null) "--player=${player}"
-                ++ [ action ];
-                allow-when-locked = true;
+                action = "spawn ${lib.getExe pkgs.playerctl}${
+                  lib.optionalString (player != null) " --player=${lib.escapeShellArg player}"
+                } ${action}";
+                allow_when_locked = true;
               };
             in
             {
@@ -314,12 +237,12 @@
               "Ctrl+XF86AudioNext" = playerctl null "next";
               "Ctrl+XF86AudioPrev" = playerctl null "previous";
 
-              "XF86AudioRaiseVolume".action.spawn = noctalia "volume-up";
-              "XF86AudioLowerVolume".action.spawn = noctalia "volume-down";
-              "XF86AudioMute".action.spawn = noctalia "volume-mute";
-              "XF86AudioMicMute".action.spawn = noctalia "mic-mute";
-              "XF86MonBrightnessUp".action.spawn = noctalia "brightness-up";
-              "XF86MonBrightnessDown".action.spawn = noctalia "brightness-down";
+              "XF86AudioRaiseVolume" = noctalia "volume-up";
+              "XF86AudioLowerVolume" = noctalia "volume-down";
+              "XF86AudioMute" = noctalia "volume-mute";
+              "XF86AudioMicMute" = noctalia "mic-mute";
+              "XF86MonBrightnessUp" = noctalia "brightness-up";
+              "XF86MonBrightnessDown" = noctalia "brightness-down";
             }
           )
         ];

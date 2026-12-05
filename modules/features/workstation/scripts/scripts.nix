@@ -11,6 +11,19 @@
         let
           cfg = config.scripts;
           scripts = lib.mapAttrsToList (_: value: value) cfg.scripts;
+          floatingFish =
+            command:
+            lib.escapeShellArgs [
+              (lib.getExe config.programs.umbriel.package)
+              "msg"
+              "spawn-floating"
+              (lib.escapeShellArgs [
+                (lib.getExe config.programs.foot.package)
+                (lib.getExe pkgs.fish)
+                "-c"
+                command
+              ])
+            ];
         in
         lib.mkIf cfg.enable {
           home.packages = [ cfg.mainPicker ] ++ scripts;
@@ -79,17 +92,15 @@
               text = builtins.readFile ./encoder.sh;
             };
 
-            # powermenu
-            # TODO: move entirely to noctalia
             powermenu = pkgs.writeShellApplication {
               name = "powermenu";
-              runtimeInputs = with pkgs; [
+              runtimeInputs = [
                 cfg.mainPicker
-                config.programs.niri.package
+                config.programs.umbriel.package
                 config.programs.noctalia.package
-                coreutils
-                systemd
-                playerctl
+                pkgs.coreutils
+                pkgs.systemd
+                pkgs.playerctl
               ];
               text = builtins.readFile ./powermenu.sh;
             };
@@ -97,13 +108,8 @@
             # run ps_mem in a floating window
             ps_mem_float = pkgs.writeShellApplication {
               name = "ps_mem_float";
-              runtimeInputs = with pkgs; [
-                config.programs.foot.package
-                fish
-                ps_mem
-              ];
-              text = ''
-                footclient --app-id footclient_float fish -c 'sudo ps_mem; read -s -n 1 -p "echo Press any key to continue..."'
+              text = floatingFish ''
+                sudo ${lib.getExe pkgs.ps_mem}; read -s -n 1 -p "echo Press any key to continue..."
               '';
             };
 
@@ -141,13 +147,8 @@
             # get weather from wttr.in
             wttr = pkgs.writeShellApplication {
               name = "wttr";
-              runtimeInputs = with pkgs; [
-                config.programs.foot.package
-                fish
-                curl
-              ];
-              text = ''
-                footclient --app-id footclient_float fish -c 'curl wttr.in; read -s -n 1 -p "echo Press any key to continue..."'
+              text = floatingFish ''
+                ${lib.getExe pkgs.curl} wttr.in; read -s -n 1 -p "echo Press any key to continue..."
               '';
             };
 

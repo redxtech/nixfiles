@@ -65,8 +65,13 @@ enabled = false
 background_opacity = 1.0
 launcher_position = "start"
 
-[hot_corners.top_left]
-action = "command"
+[hot_corners]
+delay_ms = 100
+enabled = true
+
+    [hot_corners.top_left]
+    action = "command"
+    command = "umbriel msg overview-toggle"
 
 [idle]
 behavior_order = [ "lock", "screen-off", "lock-and-suspend" ]
@@ -96,14 +101,9 @@ blur_intensity = 0.99999997764825821
 tint_intensity = 0.24999999441206455
 
 [lockscreen_widgets]
-enabled = true
+enabled = false
 schema_version = 2
-widget_order = [
-    "lockscreen-login-box@DP-2",
-    "lockscreen-login-box@DP-1",
-    "lockscreen-widget-0000000000000001",
-    "lockscreen-widget-0000000000000004"
-]
+widget_order = [ "lockscreen-login-box@DP-1", "lockscreen-login-box@DP-2" ]
 
     [lockscreen_widgets.grid]
     cell_size = 16
@@ -112,9 +112,9 @@ widget_order = [
 
     [lockscreen_widgets.widget."lockscreen-login-box@DP-1"]
     box_height = 196.0
-    box_width = 912.0
+    box_width = 810.0
     cx = 1280.0
-    cy = 1320.0
+    cy = 1258.0
     output = "DP-1"
     placement_height = 1440.0
     placement_width = 2560.0
@@ -133,15 +133,17 @@ widget_order = [
         show_keyboard_layout = true
         show_login_button = true
         show_media = true
+        show_media_controls = true
+        show_password_reveal = true
         show_session_buttons = true
         show_unlock_hint = true
         show_weather = true
 
     [lockscreen_widgets.widget."lockscreen-login-box@DP-2"]
     box_height = 196.0
-    box_width = 720.0
+    box_width = 810.0
     cx = 1280.0
-    cy = 1321.0
+    cy = 1258.0
     output = "DP-2"
     placement_height = 1440.0
     placement_width = 2560.0
@@ -160,6 +162,8 @@ widget_order = [
         show_keyboard_layout = true
         show_login_button = true
         show_media = true
+        show_media_controls = true
+        show_password_reveal = true
         show_session_buttons = true
         show_unlock_hint = true
         show_weather = true
@@ -249,11 +253,10 @@ enabled = [
 
 [shell]
 avatar_path = "/home/gabe/.face"
-clipboard_image_action_command = "satty -f {path}"
+clipboard_image_action_command = "/nix/store/6xy1h7rzs0nmkx0hg45y8rc48kkq4v2l-satty-0.22.0/bin/satty -f {path}"
 date_format = "%A, %B %e, %Y"
 font_family = "Noto Sans"
 launch_apps_as_systemd_services = true
-niri_overview_type_to_launch_enabled = true
 password_style = "random"
 polkit_agent = true
 screen_time_enabled = true
@@ -302,7 +305,7 @@ time_format = "{:%H:%M:%S}"
 
     [[shell.session.actions]]
     action = "command"
-    command = "systemctl reboot --boot-loader-entry=auto-windows"
+    command = "/nix/store/zggzlya34znb4dmz2hg9lwyb41fqrwdj-systemd-262/bin/systemctl reboot --boot-loader-entry=auto-windows"
     countdown_seconds = 0.0
     enabled = true
     glyph = "brand-windows"
@@ -321,6 +324,10 @@ builtin = "Dracula"
 custom_palette = "stylix"
 mode = "dark"
 source = "custom"
+
+    [theme.templates.user.luciole]
+    input_path = "/nix/store/jx143jwy6i1bd7j5gj803zmwnkhz7x2l-luciole-0.1.0/share/luciole/templates/colors.toml"
+    output_path = "/home/gabe/.config/luciole/colors.toml"
 
 [wallpaper]
 directory = "/home/gabe/Pictures/Wallpaper"
@@ -389,7 +396,7 @@ type = "custom_button"
 
     [widget.custom_button_headphone_fix.actions]
     left = "exec fix-bluetooth"
-    right = "exec reset-monitors"
+    right = "exec fix-monitors"
 
 [widget.launcher]
 glyph = "rocket"
@@ -472,7 +479,8 @@ capsule = true
 [widget.workspaces]
 capsule = true
 hide_when_empty = true
+show_labels = false
 
     [widget.workspaces.actions]
-    scroll_left = "exec niri msg action focus-column-left"
-    scroll_right = "exec niri msg action focus-column-right"
+    scroll_left = "exec /nix/store/rpzspkmdjw0fizqyvhif7jhbvx6pxbpq-umbriel-0.1.0/bin/umbriel msg window-focus-left"
+    scroll_right = "exec /nix/store/rpzspkmdjw0fizqyvhif7jhbvx6pxbpq-umbriel-0.1.0/bin/umbriel msg window-focus-right"

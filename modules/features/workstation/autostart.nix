@@ -49,6 +49,12 @@
       in
       {
         options.workstation.autostart = {
+          commands = lib.mkOption {
+            type = lib.types.listOf (lib.types.nonEmptyListOf lib.types.str);
+            default = [ ];
+            description = "Commands to start with the compositor, each as an argument vector.";
+          };
+
           networkMounts = lib.mkOption {
             type = lib.types.bool;
             default = true;
@@ -58,7 +64,7 @@
           spotify = lib.mkOption {
             type = lib.types.bool;
             default = true;
-            description = "Whether to start Spotify at graphical login.";
+            description = "Whether to start Spotifast at graphical login.";
           };
 
           thunderbird = lib.mkOption {
@@ -69,36 +75,20 @@
         };
 
         config = {
-          home.packages = with pkgs; [ dex ];
-
-          xdg.autostart = {
-            enable = true;
-            entries = lib.optionals cfg.spotify (
-              let
-                getDesktop = package: desktopFile: "${package}/share/applications/${desktopFile}.desktop";
-              in
-              [
-                (getDesktop config.programs.spicetify.spicedSpotify "spotify")
-              ]
-            );
-          };
+          # the session starts XDG desktop entries through xdg-desktop-autostart.target
+          xdg.autostart.enable = true;
 
           systemd.user.services = builtins.listToAttrs (map mkTrayAutostartService trayAutostartApps);
 
-          # use niri to start these
-          programs.niri.settings.spawn-at-startup = [
-            { argv = [ (lib.getExe' pkgs.nirius "niriusd") ]; }
-            { argv = [ (lib.getExe config.programs.obsidian.package) ]; }
+          workstation.autostart.commands = [
+            [ (lib.getExe config.programs.obsidian.package) ]
           ]
-          ++ lib.optional cfg.networkMounts {
-            argv = [
-              (lib.getExe pkgs.sftpman)
-              "mount_all"
-            ];
-          }
-          ++ lib.optional cfg.thunderbird {
-            argv = [ (lib.getExe config.programs.thunderbird.package) ];
-          };
+          ++ lib.optional cfg.networkMounts [
+            (lib.getExe pkgs.sftpman)
+            "mount_all"
+          ]
+          ++ lib.optional cfg.spotify [ (lib.getExe pkgs.spotifast) ]
+          ++ lib.optional cfg.thunderbird [ (lib.getExe config.programs.thunderbird.package) ];
         };
       };
   };

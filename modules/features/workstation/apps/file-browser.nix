@@ -23,8 +23,9 @@
         ...
       }:
       let
-        term = lib.getExe' pkgs.foot "footclient";
-        termFloat = "${term} --class footclient_float";
+        term = lib.getExe' config.programs.foot.package "footclient";
+        # keep file arguments out of the shell command used by spawn-floating
+        termFloat = "${term} --toplevel-tag=floating-terminal";
       in
       {
         imports = [ inputs.luciole.homeModules.default ];
@@ -47,7 +48,7 @@
                   clamscan = {
                     name = "Clam Scan";
                     description = "Clam Scan";
-                    exec = "${termFloat} ${lib.getExe pkgs.fish} -c '${lib.getExe' pkgs.clamav "clamscan"} %F; read -n 1 -p \"echo Press any key to continue...\"'";
+                    exec = "${termFloat} ${lib.getExe pkgs.fish} -c '${lib.getExe' pkgs.clamav "clamscan"} -- $argv; read -n 1 -p \"echo Press any key to continue...\"' -- %F";
                     icon = "bug-buddy";
                     selection = "Any";
                     extensions = "dir;exe;dll;zip;gz;7z;rar;";
@@ -165,7 +166,7 @@
               xdg.configFile."Thunar/uca.xml".text =
                 let
                   scripts = config.scripts.scripts;
-                  mediainfoCmd = "${termFloat} ${lib.getExe pkgs.fish} -c '${lib.getExe pkgs.mediainfo} %F; read -n 1 -p \"echo Press any key to continue...\"'";
+                  mediainfoCmd = "${termFloat} ${lib.getExe pkgs.fish} -c '${lib.getExe pkgs.mediainfo} -- $argv; read -n 1 -p \"echo Press any key to continue...\"' -- %F";
 
                   mkAction =
                     {
@@ -303,14 +304,11 @@
                   </actions>
                 '';
 
-              # start thunar daemon at startup
-              programs.niri.settings.spawn-at-startup = [
-                {
-                  argv = [
-                    (lib.getExe thunar-with-plugins)
-                    "--daemon"
-                  ];
-                }
+              workstation.autostart.commands = [
+                [
+                  (lib.getExe thunar-with-plugins)
+                  "--daemon"
+                ]
               ];
             }
           ))
@@ -371,12 +369,12 @@
                   command = lib.getExe scripts.encoder;
                 };
                 "Clam Scan" = {
-                  command = "${term} --app-id footclient_float --hold -- ${lib.getExe' pkgs.clamav "clamscan"} --recursive --";
+                  command = "${termFloat} --hold -- ${lib.getExe' pkgs.clamav "clamscan"} --recursive --";
                   multiple = true;
                   allowDirectories = true;
                 };
                 "Show Mediainfo" = {
-                  command = "${term} --app-id footclient_float --hold -- ${lib.getExe pkgs.mediainfo} --";
+                  command = "${termFloat} --hold -- ${lib.getExe pkgs.mediainfo} --";
                 };
               }
               // {

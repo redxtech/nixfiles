@@ -34,10 +34,7 @@
           in
           [
             {
-              commands =
-                (mkNoPwd pkgs.unixtools.fdisk "fdisk -l")
-                ++ (mkNoPwd pkgs.ps_mem "ps_mem")
-                ++ (mkNoPwd pkgs.systemd "systemctl restart xremap.service");
+              commands = (mkNoPwd pkgs.unixtools.fdisk "fdisk -l") ++ (mkNoPwd pkgs.ps_mem "ps_mem");
               groups = [ "wheel" ];
             }
           ];

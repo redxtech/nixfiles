@@ -7,25 +7,17 @@
       den.aspects.idle-inhibit
     ];
 
-    nixos =
-      {
-        host,
-        pkgs,
-        lib,
-        ...
-      }:
-      {
-        imports = [ inputs.noctalia.nixosModules.default ];
+    nixos = {
+      imports = [ inputs.noctalia.nixosModules.default ];
 
-        # to make noctalia’s wifi, bluetooth, power-profile, and battery features available
-        # TODO: enable gnome evolution data server for calendar support
-        programs.noctalia.enable = true;
-        programs.noctalia.recommendedServices.enable = true;
-      };
+      # to make noctalia’s wifi, bluetooth, power-profile, and battery features available
+      # TODO: enable gnome evolution data server for calendar support
+      programs.noctalia.enable = true;
+      programs.noctalia.recommendedServices.enable = true;
+    };
 
     homeManager =
       {
-        inputs',
         config,
         host,
         pkgs,
@@ -33,6 +25,7 @@
         ...
       }:
       let
+        umbriel = lib.getExe config.programs.umbriel.package;
         baseSettings = builtins.fromTOML (builtins.readFile ./noctalia-config.toml);
         hostSettings =
           if host.settings.workstation.isLaptop then
@@ -49,7 +42,6 @@
             lib.recursiveUpdate baseSettings {
               widget.custom_button_headphone_fix.actions = {
                 left = "exec ${lib.getExe config.scripts.scripts.fix-bluetooth}";
-                right = "exec ${lib.getExe config.scripts.scripts.reset-monitors}";
               };
             };
       in
@@ -71,13 +63,25 @@
         programs.noctalia = {
           enable = true;
 
-          package = inputs'.noctalia.packages.default;
-
           systemd.enable = true;
 
           settings = lib.recursiveUpdate hostSettings {
+            hot_corners.top_left.command = "${umbriel} msg overview-toggle";
+            widget.workspaces.actions = {
+              scroll_left = "exec ${umbriel} msg window-focus-left";
+              scroll_right = "exec ${umbriel} msg window-focus-right";
+            };
+
             shell = {
               avatar_path = "${config.home.homeDirectory}/.face";
+              clipboard_image_action_command = "${lib.getExe pkgs.satty} -f {path}";
+              session.actions = map (
+                action:
+                action
+                // lib.optionalAttrs (lib.hasPrefix "systemctl " (action.command or "")) {
+                  command = "${pkgs.systemd}/bin/${action.command}";
+                }
+              ) hostSettings.shell.session.actions;
               screenshot.directory = "${config.xdg.userDirs.pictures}/Screenshots";
             };
 

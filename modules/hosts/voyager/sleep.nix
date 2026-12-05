@@ -115,14 +115,10 @@
           shell.session.power.suspend = "${command} request manual";
         };
 
-        programs.niri.settings.binds.XF86Sleep = {
-          allow-when-locked = true;
+        programs.umbriel.settings.keybinds.XF86Sleep = {
+          action = "spawn ${command} request sleep-key";
+          allow_when_locked = true;
           repeat = false;
-          action.spawn = [
-            command
-            "request"
-            "sleep-key"
-          ];
         };
 
         systemd.user.services.voyager-sleep = {

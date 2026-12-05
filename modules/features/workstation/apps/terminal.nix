@@ -27,6 +27,7 @@
               in
               {
                 alpha-mode = "matching";
+                blur = true;
                 # stylix assigns normal colors to these bright-color slots
                 bright1 = lib.mkForce colors.base12;
                 bright2 = lib.mkForce colors.base14;
