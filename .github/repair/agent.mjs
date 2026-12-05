@@ -97,8 +97,10 @@ export async function diagnose(plan, output, options = {}) {
       getAppendSystemPrompt: () => [], getAppendSystemPromptSources: () => [],
       extendResources: () => {}, reload: async () => {},
     };
-    const diagnosticFiles = Object.fromEntries([...(plan.historyFailures ?? []), ...plan.failures].flatMap((record, i) =>
-      Object.entries(record.phases).map(([phase, value]) => [`diagnostics/${i}/${phase}.log`, value.log])));
+    const diagnosticFiles = Object.fromEntries([...(plan.historyFailures ?? []), ...plan.failures].flatMap((record, i) => [
+      ...Object.entries(record.phases).map(([phase, value]) => [`diagnostics/${i}/${phase}.log`, value.log]),
+      ...Object.entries(record.upstream ?? {}).map(([path, value]) => [`diagnostics/${i}/upstream/${path}`, value]),
+    ]));
     ({ session } = await createAgentSession({
       cwd: directory, agentDir: directory, modelRuntime: runtime,
       model, thinkingLevel: "medium",
@@ -122,12 +124,12 @@ export async function diagnose(plan, output, options = {}) {
         if (tokens > 250000) abort();
       }
     });
-    timer = setTimeout(abort, 10 * 60 * 1000);
+    timer = setTimeout(abort, 6 * 60 * 1000);
     await session.prompt(JSON.stringify({
       sha: plan.sha, base: plan.base, inputs: plan.inputs, attempt: plan.attempt ?? 1,
-      previous: plan.previous,
+      currentDraft: Object.keys(plan.draft?.files ?? {}),
       files: Object.keys(plan.files), diagnostics: Object.keys(diagnosticFiles),
-      failures: plan.failures.map((record) => ({ ...record, phases: Object.fromEntries(
+      failures: plan.failures.map(({ upstream, ...record }) => ({ ...record, phases: Object.fromEntries(
         Object.entries(record.phases).map(([name, phase]) => [name, { ...phase, log: diagnosticExcerpt(phase.log, Math.min(16000, Math.floor(96000 / Math.max(1, plan.failures.length)))) }]),
       ) })),
     }));
@@ -136,7 +138,7 @@ export async function diagnose(plan, output, options = {}) {
     if (last?.stopReason === "error") throw new Error(last.errorMessage || "The model request failed.");
     if (exceeded || !last || last.stopReason !== "stop") throw new Error("The diagnosis did not complete within its limits.");
     const text = session.getLastAssistantText();
-    if (!text || Buffer.byteLength(text) > 32768) throw new Error("The diagnosis exceeds the output limit.");
+    if (!text || Buffer.byteLength(text) > 128 * 1024) throw new Error("The diagnosis exceeds the output limit.");
     const proposal = JSON.parse(text);
     if (JSON.stringify(proposal).includes(apiKey)) throw new Error("The diagnosis contains a protected credential.");
     await writeFile(output, JSON.stringify(proposal));

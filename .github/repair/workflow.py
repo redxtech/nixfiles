@@ -1,7 +1,6 @@
-"""Prepare immutable repair context and validate proposals without model credentials."""
+"""Prepare, build, and verify bounded repairs to a flake update PR."""
 
 import argparse
-import difflib
 import json
 import os
 import re
@@ -9,11 +8,34 @@ import subprocess
 import sys
 from pathlib import Path
 
-from policy import SHA, TARGETS, apply_proposal, digest, prepare_records, require
+from policy import (
+    FILE_LIMIT,
+    MAX_FILES,
+    MAX_LINES,
+    PROTECTED_LINE,
+    SHA,
+    TARGETS,
+    actionable_failure,
+    digest,
+    editable,
+    patch_text,
+    prepare_records,
+    require,
+)
+
+ATTEMPTS = (1, 2, 3)
+DRAFT_LIMIT = 3 * 1024 * 1024
+PROPOSAL_LIMIT = 128 * 1024
 
 
-def git(cwd, *args):
-    return subprocess.check_output(["git", "-C", str(cwd), *args], text=True)
+def git(cwd, *args, input=None):
+    return subprocess.run(
+        ["git", "-C", str(cwd), *args],
+        input=input,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
 
 
 def load(path, limit=16 * 1024 * 1024):
@@ -27,31 +49,39 @@ def save(path, value):
     Path(path).write_text(json.dumps(value, sort_keys=True))
 
 
+def output(key, value):
+    if name := os.environ.get("GITHUB_OUTPUT"):
+        with open(name, "a") as stream:
+            stream.write(f"{key}={value}\n")
+
+
+def artifact_files(directory, filename):
+    return [
+        path
+        for pattern in (filename, f"*/{filename}")
+        for path in Path(directory).glob(pattern)
+    ]
+
+
 def source_files(cwd, sha):
     files = {}
     for entry in git(cwd, "ls-tree", "-r", sha).splitlines():
         metadata, path = entry.split("\t", 1)
         mode, kind, _ = metadata.split()
-        if (
-            mode != "100644"
-            or kind != "blob"
-            or not (
-                path.endswith(".nix")
-                or path.startswith("packages/")
-                and path.endswith(".patch")
-            )
-        ):
-            continue
-        if not re.fullmatch(r"[A-Za-z0-9_./-]+", path) or path.startswith("secrets/"):
+        if mode != "100644" or kind != "blob" or not editable(path):
             continue
         text = git(cwd, "show", f"{sha}:{path}")
-        if len(text.encode()) <= 65536 and "\x00" not in text:
+        if len(text.encode()) <= FILE_LIMIT and "\x00" not in text:
             files[path] = text
     require(
-        sum(len(text) for text in files.values()) <= 8 * 1024 * 1024,
+        sum(len(text.encode()) for text in files.values()) <= 8 * 1024 * 1024,
         "The source snapshot exceeds the size limit.",
     )
     return files
+
+
+def identity(plan):
+    return {key: plan[key] for key in ("sha", "base", "pr")}
 
 
 def prepare(args):
@@ -62,7 +92,6 @@ def prepare(args):
         "pr": int(os.environ["REPAIR_PR"]),
         "eligible": False,
         "attempt": 1,
-        "reason": "",
     }
     try:
         require(SHA.fullmatch(sha) and SHA.fullmatch(base), "Invalid source SHA.")
@@ -76,465 +105,563 @@ def prepare(args):
             "The update must change only flake.lock before repair.",
         )
         records = [
-            load(path, 524288)
-            for path in Path(args.diagnostics).glob("*/diagnostic.json")
+            load(file, 524288)
+            for file in artifact_files(args.diagnostics, "diagnostic.json")
         ]
-        failures, eligible = prepare_records(records, sha)
+        complete, failures = prepare_records(records, sha)
+        actionable = [record for record in failures if actionable_failure(record)]
+        focus = {record["target"] for record in actionable}
         plan.update(
-            failures=failures,
-            eligible=eligible,
-            baselineTargets=[record["target"] for record in failures],
+            failures=actionable,
+            focusTargets=[target for target in TARGETS.values() if target in focus],
+            infrastructureTargets=[
+                record["target"]
+                for record in failures
+                if not actionable_failure(record)
+            ],
+            missingTargets=[
+                target for target in TARGETS.values() if target not in complete
+            ],
+            reason="An actionable Nix evaluation or build failed."
+            if focus
+            else "No actionable Nix build failure was recorded.",
         )
-        plan["reason"] = (
-            "A Nix evaluation or build failed. One bounded diagnosis is allowed."
-            if eligible
-            else "No repairable Nix failure was found. Infrastructure and upload failures do not permit source edits."
-        )
-        if eligible:
-            old_lock = json.loads(git(args.candidate, "show", f"{base}:flake.lock"))
-            new_lock = json.loads(git(args.candidate, "show", f"{sha}:flake.lock"))
+        if focus:
+            old = json.loads(git(args.candidate, "show", f"{base}:flake.lock"))["nodes"]
+            new = json.loads(git(args.candidate, "show", f"{sha}:flake.lock"))["nodes"]
             plan["inputs"] = {
                 name: {
-                    "before": old_lock["nodes"].get(name, {}).get("locked"),
+                    "before": old.get(name, {}).get("locked"),
                     "after": node.get("locked"),
                 }
-                for name, node in new_lock["nodes"].items()
-                if old_lock["nodes"].get(name, {}).get("locked") != node.get("locked")
+                for name, node in new.items()
+                if old.get(name, {}).get("locked") != node.get("locked")
             }
-            plan["files"] = source_files(args.candidate, sha)
-    except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
-        plan.update(eligible=False, reason=f"Repair admission failed: {error}")
+            plan.update(files=source_files(args.candidate, sha), eligible=True)
+    except (
+        ValueError,
+        KeyError,
+        TypeError,
+        OSError,
+        subprocess.SubprocessError,
+    ) as error:
+        plan["reason"] = f"Repair admission failed: {error}"
     save(args.output, plan)
-    if output := os.environ.get("GITHUB_OUTPUT"):
-        with open(output, "a") as stream:
-            stream.write(f"eligible={str(plan['eligible']).lower()}\n")
+    matrix = [{"id": name, "target": target} for name, target in TARGETS.items()]
+    focused = [
+        entry for entry in matrix if entry["target"] in plan.get("focusTargets", ())
+    ]
+    output("eligible", str(plan["eligible"]).lower())
+    output("focused-matrix", json.dumps({"include": focused}, separators=(",", ":")))
+    output("final-matrix", json.dumps({"include": matrix}, separators=(",", ":")))
     print(plan["reason"])
 
 
-def check(args):
-    plan, proposal = load(args.plan), load(args.proposal, 32768)
-    outcome = {"allowed": False, "reason": "The proposal was not checked."}
-    try:
-        changes = apply_proposal(plan, proposal)
-        outcome.update(
-            allowed=bool(changes),
-            reason="The compatibility repair policy passed."
-            if changes
-            else "The diagnosis requires owner review.",
-        )
-    except (ValueError, KeyError, TypeError, IndexError) as error:
-        outcome["reason"] = f"The proposal failed the repair policy: {error}"
-    save(args.output, outcome)
-    if output := os.environ.get("GITHUB_OUTPUT"):
-        with open(output, "a") as stream:
-            stream.write(f"has-patch={str(outcome['allowed']).lower()}\n")
-    print(outcome["reason"])
+def check_text(text):
+    require(
+        isinstance(text, str)
+        and text
+        and "\x00" not in text
+        and len(text.encode()) <= FILE_LIMIT,
+        "A repair file is empty, binary, or exceeds the size limit.",
+    )
+    return text
 
 
-def apply_files(cwd, plan, proposal):
+def apply_files(cwd, plan, changes):
     require(plan["eligible"] is True, "The repair plan is not eligible.")
     require(
-        git(cwd, "rev-parse", "HEAD").strip() == plan["sha"], "The source SHA changed."
+        isinstance(changes, dict) and 0 < len(changes) <= MAX_FILES,
+        "The draft exceeds the file limit or has no changes.",
+    )
+    cwd = Path(cwd).resolve()
+    require(
+        git(cwd, "rev-parse", "HEAD").strip() == plan["sha"],
+        "The candidate SHA changed.",
     )
     require(
         not git(cwd, "status", "--porcelain"), "The candidate checkout is not clean."
     )
-    changes = apply_proposal(plan, proposal)
-    require(bool(changes), "The agent did not propose an automatic repair.")
     for path, text in changes.items():
+        require(editable(path), "The repair path is outside its allowed scope.")
+        check_text(text)
+        destination = cwd / path
         require(
-            git(cwd, "show", f"{plan['sha']}:{path}") == plan["files"][path],
-            "The source snapshot changed.",
+            destination.resolve() == destination and destination.parent.is_dir(),
+            "A repair path traverses a symlink or has no parent directory.",
         )
-        destination = Path(cwd) / path
+        if path in plan["files"]:
+            require(
+                destination.is_file()
+                and destination.read_bytes() == plan["files"][path].encode(),
+                "The source file differs from the original snapshot.",
+            )
+        else:
+            require(
+                not destination.exists()
+                and path.startswith("packages/")
+                and path.endswith(".patch"),
+                "Only new local source patches can be added.",
+            )
+        if path.endswith(".patch"):
+            patch_text(text)
+            git(cwd, "apply", "--numstat", "-", input=text)
+            if path not in plan["files"]:
+                recipe = str(Path(path).with_name("package.nix"))
+                require(
+                    recipe in plan["files"]
+                    and re.search(
+                        rf"\./{re.escape(destination.name)}(?![A-Za-z0-9_./-])",
+                        changes.get(recipe, ""),
+                    ),
+                    "A new source patch must be referenced by its changed local recipe.",
+                )
+        destination.write_bytes(text.encode())
+    git(cwd, "add", "--", *changes)
+    git(cwd, "diff", "--cached", "--check")
+    recorded = git(cwd, "diff", "--cached", "--name-only", "--no-renames").splitlines()
+    require(set(recorded) == set(changes), "The staged paths do not match the draft.")
+    counts = git(cwd, "diff", "--cached", "--numstat", "--no-renames").splitlines()
+    require(
+        sum(int(value) for line in counts for value in line.split("\t", 2)[:2])
+        <= MAX_LINES,
+        "The draft exceeds the changed-line limit.",
+    )
+    diff = git(
+        cwd,
+        "diff",
+        "--cached",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-renames",
+        "--unified=0",
+    )
+    require(
+        not any(
+            PROTECTED_LINE.search(line[1:])
+            for line in diff.splitlines()
+            if line.startswith(("+", "-")) and not line.startswith(("+++ ", "--- "))
+        ),
+        "The draft changes a protected setting.",
+    )
+    return git(cwd, "write-tree").strip(), diff
+
+
+def draft_identity(plan, draft):
+    require(
+        all(draft[key] == value for key, value in identity(plan).items())
+        and type(draft["attempt"]) is int
+        and draft["attempt"] in ATTEMPTS
+        and SHA.fullmatch(draft["tree"]),
+        "The draft identity is invalid.",
+    )
+
+
+def apply_draft(cwd, plan, draft):
+    draft_identity(plan, draft)
+    tree, diff = apply_files(cwd, plan, draft["files"])
+    require(tree == draft["tree"], "The applied tree differs from the draft tree.")
+    return diff
+
+
+def propose(original, previous, proposal):
+    edits = proposal["edits"]
+    require(
+        isinstance(edits, list) and len(edits) <= 24,
+        "A proposal must contain no more than 24 edits.",
+    )
+    require(
+        all(
+            isinstance(proposal.get(key), str) and 0 < len(proposal[key]) <= limit
+            for key, limit in (("summary", 1000), ("cause", 5000))
+        ),
+        "The proposal needs a bounded summary and rationale.",
+    )
+    if not edits:
+        return {}
+    changes = dict(previous)
+    for edit in edits:
+        path, old, new = edit["path"], edit["old"], edit["new"]
+        require(editable(path), "The repair path is outside its allowed scope.")
+        current = changes.get(path, original.get(path))
+        if current is None:
+            require(
+                old is None and path.endswith(".patch"),
+                "Only a local source patch may be added.",
+            )
+            text = check_text(new)
+        else:
+            require(
+                isinstance(old, str)
+                and old
+                and current.count(old) == 1
+                and isinstance(new, str),
+                "An edit must match a unique text block in the current draft.",
+            )
+            text = check_text(current.replace(old, new, 1))
+        if text == original.get(path):
+            changes.pop(path, None)
+        else:
+            changes[path] = text
+    require(changes != previous, "The proposal did not change the previous draft.")
+    return changes
+
+
+def check(args):
+    plan, context = load(args.plan), load(args.context)
+    proposal = load(args.proposal, PROPOSAL_LIMIT)
+    result = {"allowed": False, "reason": "The agent did not propose a change."}
+    try:
+        attempt = int(os.environ["REPAIR_ATTEMPT"])
         require(
-            destination.is_file() and not destination.is_symlink(),
-            "The repair path is not a regular file.",
+            attempt in ATTEMPTS
+            and context["attempt"] == attempt
+            and identity(context) == identity(plan),
+            "The proposal context changed.",
         )
-        destination.write_text(text)
-    subprocess.run(["git", "-C", str(cwd), "diff", "--check"], check=True)
-    # the checkout belongs to this isolated validation job and has no unrelated index entries
-    subprocess.run(["git", "-C", str(cwd), "add", "--", *changes], check=True)
-    return changes, git(cwd, "write-tree").strip()
+        previous = context.get("draft")
+        if previous:
+            draft_identity(plan, previous)
+            require(
+                previous["attempt"] == attempt - 1,
+                "The previous draft is not from the preceding attempt.",
+            )
+        changes = propose(
+            plan["files"], previous["files"] if previous else {}, proposal
+        )
+        if changes:
+            tree, diff = apply_files(args.candidate, plan, changes)
+            require(
+                tree not in context.get("triedTrees", []),
+                "This candidate tree was already tested.",
+            )
+            save(
+                args.draft,
+                {**identity(plan), "attempt": attempt, "tree": tree, "files": changes},
+            )
+            Path(args.draft).with_name("draft.patch").write_text(diff)
+            result.update(allowed=True, reason="The draft passed the repair policy.")
+    except (
+        ValueError,
+        KeyError,
+        TypeError,
+        OSError,
+        subprocess.SubprocessError,
+    ) as error:
+        result["reason"] = f"The proposal failed the repair policy: {error}"
+    save(args.output, result)
+    output("has-patch", str(result["allowed"]).lower())
+    print(result["reason"])
+
+
+def receipt_identity(draft, stage):
+    return {
+        **identity(draft),
+        "attempt": draft["attempt"],
+        "tree": draft["tree"],
+        "draft": digest(draft),
+        "stage": stage,
+    }
 
 
 def validate(args):
-    plan, proposal = load(args.plan), load(args.proposal, 32768)
-    require(args.target in TARGETS, "The validation target is not allowed.")
+    plan, draft = load(args.plan), load(args.draft, DRAFT_LIMIT)
+    targets = plan["focusTargets"] if args.stage == "focused" else TARGETS.values()
+    require(args.target in targets, "The validation target is not allowed.")
     receipt = {
-        "sha": plan["sha"],
-        "base": plan["base"],
-        "proposal": digest(proposal),
-        "attempt": plan.get("attempt", 1),
+        **receipt_identity(draft, args.stage),
         "target": args.target,
         "complete": False,
-        "stage": "policy",
-        "baseline": "not-required",
-        "repaired": "not-run",
         "success": False,
         "reason": "Validation did not complete.",
     }
     save(args.output, receipt)
     try:
-        _, receipt["tree"] = apply_files(args.candidate, plan, proposal)
-        capture = str(Path(__file__).with_name("capture.py").resolve())
-        targets = plan.get(
-            "baselineTargets", [record["target"] for record in plan["failures"]]
-        )
-        if args.target in targets:
-            receipt.update(stage="baseline", baseline="incomplete")
-            require(
-                git(args.baseline, "rev-parse", "HEAD").strip() == plan["base"],
-                "The baseline checkout does not match.",
-            )
-            env = {**os.environ, "BUILD_REF": plan["base"]}
-            subprocess.run(
-                [
-                    sys.executable,
-                    capture,
-                    args.target,
-                    "./result-baseline",
-                    str(Path(args.output).parent / "baseline"),
-                ],
-                cwd=args.baseline,
-                env=env,
-                check=True,
-            )
-            receipt["baseline"] = "passed"
-        receipt["stage"] = "repaired"
-        env = {**os.environ, "BUILD_REF": plan["sha"]}
+        apply_draft(args.candidate, plan, draft)
+        os.environ["BUILD_REF"] = plan["sha"]
         subprocess.run(
             [
                 sys.executable,
-                capture,
+                str(Path(__file__).with_name("capture.py").resolve()),
                 args.target,
                 "./result-repair",
-                str(Path(args.output).parent / "repaired"),
+                str(Path(args.output).resolve().parent / "build"),
             ],
             cwd=args.candidate,
-            env=env,
             check=True,
         )
         receipt.update(
             success=True,
             complete=True,
-            repaired="passed",
-            reason="The required baseline check and repaired target build passed.",
+            reason="The repaired target built successfully.",
         )
-    except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
+    except (
+        ValueError,
+        KeyError,
+        TypeError,
+        OSError,
+        subprocess.SubprocessError,
+    ) as error:
+        log = Path(args.output).parent / "build/diagnostic.json"
+        if log.exists():
+            diagnostic = load(log, 524288)
+            receipt.update(
+                diagnostic=diagnostic, complete=diagnostic["complete"] is True
+            )
         receipt["reason"] = f"Repair validation failed: {error}"
-        stage = receipt["stage"]
-        diagnostic = Path(args.output).parent / stage / "diagnostic.json"
-        if diagnostic.exists() and load(diagnostic, 524288).get("complete") is True:
-            receipt.update(complete=True, **{stage: "failed"})
     save(args.output, receipt)
     return 0 if receipt["success"] else 1
 
 
-def validation_receipts(directory, attempt):
-    return [
-        load(path, 4096)
-        for path in Path(directory).glob("*/receipt.json")
-        if not path.parent.name.startswith("repair-validation-")
-        or path.parent.name.startswith(f"repair-validation-{attempt}-")
-    ]
+def receipts(directory):
+    return [load(file, 524288) for file in artifact_files(directory, "receipt.json")]
 
 
-def verify_receipts(records, plan, proposal, tree=None):
-    require(len(records) == len(TARGETS), "Validation receipts are missing.")
+def verify_receipts(records, draft, stage, targets):
+    expected = receipt_identity(draft, stage)
     require(
-        {record.get("target") for record in records} == set(TARGETS),
-        "Validation targets do not match.",
-    )
-    expected = {
-        "sha": plan["sha"],
-        "base": plan["base"],
-        "proposal": digest(proposal),
-        "attempt": plan.get("attempt", 1),
-    }
-    trees = {record.get("tree", "") for record in records}
-    require(
-        len(trees) == 1 and SHA.fullmatch(next(iter(trees))),
-        "Validation trees do not match.",
-    )
-    if tree:
-        require(trees == {tree}, "Validation does not match the exact repair tree.")
-    original_targets = set(
-        plan.get("baselineTargets", [record["target"] for record in plan["failures"]])
-    )
-    require(
-        all(
-            record.get("success") is not True
-            or (
-                record.get("baseline")
-                == (
-                    "passed" if record["target"] in original_targets else "not-required"
-                )
-                and record.get("repaired") == "passed"
-            )
-            for record in records
-        ),
-        "A successful receipt must include its required baseline and repaired build.",
+        len(records) == len(targets)
+        and {record.get("target") for record in records} == set(targets),
+        "Validation receipts are missing or duplicated.",
     )
     require(
         all(
             record.get("complete") is True
+            and type(record.get("success")) is bool
             and all(record.get(key) == value for key, value in expected.items())
             for record in records
         ),
-        "Validation evidence is incomplete or stale.",
+        "Validation receipts are incomplete or do not match this draft.",
     )
+    return all(record["success"] for record in records)
 
 
 def revise(args):
-    plan, proposal = load(args.plan), load(args.proposal, 32768)
-    attempt = plan.get("attempt", 1)
-    plan = {**plan, "attempt": attempt + 1, "eligible": False}
-    try:
-        require(attempt in (1, 2), "The three-attempt repair limit was reached.")
-        require(
-            bool(apply_proposal(plan, proposal)),
-            "The previous proposal had no permitted repair.",
-        )
-        records = validation_receipts(args.validation, attempt)
-        verify_receipts(records, {**plan, "attempt": attempt}, proposal)
-        require(
-            any(record.get("success") is False for record in records),
-            "The previous repair already passed validation.",
-        )
-        original_targets = set(plan["baselineTargets"])
-        require(
-            all(
-                record.get("baseline")
-                == (
-                    "passed" if record["target"] in original_targets else "not-required"
-                )
-                for record in records
-            ),
-            "A baseline failed. Automatic revision stopped.",
-        )
-        diagnostics = []
-        for path in Path(args.validation).glob("*/repaired/diagnostic.json"):
-            if path.parent.parent.name.startswith(f"repair-validation-{attempt}-"):
-                diagnostics.append(load(path, 524288))
-        failures, eligible = prepare_records(diagnostics, plan["sha"])
-        require(
-            eligible,
-            "Validation found an incomplete or infrastructure failure. Automatic revision stopped.",
-        )
-        plan.update(
-            eligible=True,
-            historyFailures=[*plan.get("historyFailures", []), *plan["failures"]],
-            failures=failures,
-            previous={"proposal": proposal, "validation": records},
-            reason=f"Repair attempt {attempt} failed. One bounded revision is allowed.",
-        )
-    except (ValueError, KeyError, TypeError, OSError) as error:
-        plan["reason"] = f"Automatic revision stopped: {error}"
-    save(args.output, plan)
-    if output := os.environ.get("GITHUB_OUTPUT"):
-        with open(output, "a") as stream:
-            stream.write(f"eligible={str(plan['eligible']).lower()}\n")
-    print(plan["reason"])
-
-
-def bundle(args):
-    plan, proposal = load(args.plan), load(args.proposal, 32768)
-    changes, tree = apply_files(args.candidate, plan, proposal)
-    receipts = validation_receipts(args.validation, plan.get("attempt", 1))
-    verify_receipts(receipts, plan, proposal, tree)
-    expected = {
-        "sha": plan["sha"],
-        "base": plan["base"],
-        "proposal": digest(proposal),
-        "tree": tree,
+    plan = load(args.plan)
+    attempt = int(os.environ["REPAIR_ATTEMPT"])
+    context = {
+        **identity(plan),
+        "attempt": attempt,
+        "eligible": False,
+        "failures": plan["failures"],
     }
-    require(len(receipts) == len(TARGETS), "Validation receipts are missing.")
+    try:
+        draft = load(args.draft, DRAFT_LIMIT)
+        previous = load(args.context)
+        draft_identity(plan, draft)
+        require(
+            attempt in ATTEMPTS[1:]
+            and draft["attempt"] == previous["attempt"] == attempt - 1
+            and identity(previous) == identity(plan),
+            "The preceding proposal is from another round.",
+        )
+        records = receipts(args.validation)
+        require(
+            not verify_receipts(records, draft, "focused", plan["focusTargets"]),
+            "The focused builds already passed.",
+        )
+        failed = [record for record in records if not record["success"]]
+        _, diagnostics = prepare_records(
+            [record["diagnostic"] for record in failed], plan["sha"]
+        )
+        require(
+            {record["target"] for record in failed}
+            == {record["target"] for record in diagnostics},
+            "A failed target did not record a Nix failure.",
+        )
+        actionable = [record for record in diagnostics if actionable_failure(record)]
+        require(actionable, "The remaining failures are infrastructure-only.")
+        context.update(
+            eligible=True,
+            draft=draft,
+            failures=actionable,
+            triedTrees=[*previous.get("triedTrees", []), draft["tree"]],
+            reason="At least one focused build still has an actionable Nix failure.",
+        )
+    except (
+        ValueError,
+        KeyError,
+        TypeError,
+        OSError,
+        subprocess.SubprocessError,
+    ) as error:
+        context["reason"] = f"Automatic revision stopped: {error}"
+    save(args.output, context)
+    output("eligible", str(context["eligible"]).lower())
+    print(context["reason"])
+
+
+def model_context(args):
+    plan, context = load(args.plan), load(args.context)
     require(
-        {record.get("target") for record in receipts} == set(TARGETS),
-        "Validation targets do not match.",
+        context["eligible"] and identity(plan) == identity(context),
+        "The model context is not eligible.",
     )
-    require(
-        all(
-            record.get("success") is True
-            and all(record.get(key) == value for key, value in expected.items())
-            for record in receipts
-        ),
-        "Not all targets passed for this exact repair tree.",
-    )
+    draft = context.get("draft")
+    if draft:
+        draft_identity(plan, draft)
     save(
         args.output,
         {
-            **expected,
-            "attempt": plan.get("attempt", 1),
-            "files": changes,
-            "targets": TARGETS,
+            **context,
+            "files": {**plan["files"], **(draft["files"] if draft else {})},
+            "inputs": plan["inputs"],
+            "historyFailures": plan["failures"] if draft else [],
         },
     )
 
 
+def select(args):
+    plan, draft = load(args.plan), load(args.draft, DRAFT_LIMIT)
+    draft_identity(plan, draft)
+    require(
+        verify_receipts(
+            receipts(args.validation), draft, "focused", plan["focusTargets"]
+        ),
+        "The focused builds did not pass.",
+    )
+    save(args.output, draft)
+
+
 def report(args):
     plan = load(args.plan)
+    evidence = Path(args.evidence)
     result = {
-        "version": 1,
-        "sha": plan["sha"],
-        "base": plan["base"],
-        "pr": plan["pr"],
+        **identity(plan),
+        "version": 2,
         "admission": plan["reason"],
+        "missingTargets": plan.get("missingTargets", []),
+        "infrastructureTargets": plan.get("infrastructureTargets", []),
         "jobs": json.loads(os.environ.get("REPAIR_JOB_RESULTS", "{}")),
         "attempts": [],
         "selectedAttempt": None,
+        "finalValidation": [],
         "publication": {
             "status": "not-published",
             "commit": None,
             "reason": "No repair passed every publication check.",
         },
     }
-    output = Path(args.output)
-    output.parent.mkdir(parents=True, exist_ok=True)
     Path(args.bundle).unlink(missing_ok=True)
-    for attempt in range(1, 4):
-        directory = (
-            Path(args.evidence)
-            / f"repair-proposal-{attempt}-{os.environ['RUN_ATTEMPT']}"
-        )
-        if not (directory / "plan.json").exists():
+    drafts = {}
+    for attempt in ATTEMPTS:
+        directory = evidence / f"proposal-{attempt}"
+        if not directory.exists():
             continue
-        context = load(directory / "plan.json")
         entry = {
             "attempt": attempt,
-            "reason": context["reason"],
+            "reason": plan["reason"],
             "changes": [],
             "validation": [],
-            "policy": {"allowed": False, "reason": "No proposal is available."},
+            "policy": {"allowed": False, "reason": "No proposal was available."},
         }
         result["attempts"].append(entry)
         try:
-            require(
-                all(
-                    context[key] == plan[key]
-                    for key in ("sha", "base", "pr", "files", "baselineTargets")
+            if (directory / "context.json").exists():
+                entry["reason"] = load(directory / "context.json")["reason"]
+            for name, key, limit in (
+                ("error", "error", 8192),
+                ("checked", "policy", 8192),
+                ("proposal", "proposal", PROPOSAL_LIMIT),
+            ):
+                if (file := directory / f"{name}.json").exists():
+                    entry[key] = load(file, limit)
+            if (directory / "draft.json").exists():
+                draft = load(directory / "draft.json", DRAFT_LIMIT)
+                draft_identity(plan, draft)
+                require(
+                    draft["attempt"] == attempt and entry["policy"]["allowed"] is True,
+                    "The reported draft was not admitted for this attempt.",
                 )
-                and context.get("attempt") == attempt,
-                "The attempt source context changed.",
-            )
-            if (directory / "error.json").exists():
-                entry["error"] = load(directory / "error.json", 8192)
-            if not (directory / "proposal.json").exists():
-                continue
-            proposal = load(directory / "proposal.json", 32768)
-            require(isinstance(proposal, dict), "The model proposal must be an object.")
-            entry["proposal"] = proposal
-            entry["changes"] = [
-                {
-                    "path": str(edit.get("path", ""))[:500],
-                    "line": edit.get("line")
-                    if type(edit.get("line")) is int
-                    else "invalid",
-                    "kind": str(edit.get("kind", ""))[:100],
-                }
-                for edit in (
-                    proposal.get("edits", [])[:12]
-                    if isinstance(proposal.get("edits"), list)
-                    else []
+                drafts[attempt] = draft
+                entry["changes"] = sorted(draft["files"])
+                patch = directory / "draft.patch"
+                require(
+                    patch.stat().st_size <= DRAFT_LIMIT,
+                    "The report diff exceeds the size limit.",
                 )
-                if isinstance(edit, dict)
+                entry["diff"] = patch.read_text()
+                Path(args.output).with_name(f"attempt-{attempt}.patch").write_text(
+                    entry["diff"]
+                )
+            entry["validation"] = [
+                public_receipt(record)
+                for record in receipts(evidence / f"focused-{attempt}")
             ]
-            entry["policy"]["reason"] = "The proposal failed the repair policy."
-            changes = apply_proposal(context, proposal)
-            entry["policy"] = {
-                "allowed": bool(changes),
-                "reason": "The repair policy passed."
-                if changes
-                else "The diagnosis requires owner review.",
-            }
-            entry["changes"] = [
-                {"path": edit["path"], "line": edit["line"], "kind": edit["kind"]}
-                for edit in proposal["edits"]
-            ]
-            patch_text = "".join(
-                "".join(
-                    difflib.unified_diff(
-                        context["files"][path].splitlines(keepends=True),
-                        text.splitlines(keepends=True),
-                        fromfile=f"a/{path}",
-                        tofile=f"b/{path}",
-                    )
-                )
-                for path, text in changes.items()
-            )
-            entry["diff"] = patch_text
-            if patch_text:
-                (output.parent / f"attempt-{attempt}.patch").write_text(patch_text)
-            receipts = validation_receipts(args.evidence, attempt)
-            entry["validation"] = receipts
-            if not changes or not receipts:
-                continue
-            verify_receipts(receipts, context, proposal)
-            if not all(record.get("success") is True for record in receipts):
-                continue
+        except (ValueError, KeyError, TypeError, OSError) as error:
+            entry["error"] = {"stage": "report", "message": str(error)}
+    try:
+        final = receipts(evidence / "final")
+        result["finalValidation"] = [public_receipt(record) for record in final]
+        if Path(args.selected).exists():
+            draft = load(args.selected, DRAFT_LIMIT)
+            attempt = draft["attempt"]
             require(
-                result["selectedAttempt"] is None,
-                "More than one repair attempt passed.",
+                drafts.get(attempt) == draft,
+                "The selected draft does not match the admitted proposal.",
             )
-            bundle(
-                argparse.Namespace(
-                    candidate=args.candidate,
-                    plan=directory / "plan.json",
-                    proposal=directory / "proposal.json",
-                    validation=args.evidence,
-                    output=args.bundle,
-                )
+            require(
+                verify_receipts(
+                    receipts(evidence / f"focused-{attempt}"),
+                    draft,
+                    "focused",
+                    plan["focusTargets"],
+                ),
+                "The focused builds did not pass.",
             )
+            require(
+                verify_receipts(final, draft, "final", TARGETS.values()),
+                "One or more final validation builds failed.",
+            )
+            diff = apply_draft(args.candidate, plan, draft)
+            Path(args.output).with_name(f"attempt-{attempt}.patch").write_text(diff)
+            save(args.bundle, draft)
             result["selectedAttempt"] = attempt
             result["publication"]["reason"] = (
-                f"Repair attempt {attempt} passed every validation check. Publication has not started."
+                "All targets passed for the exact selected tree. Publication has not started."
             )
-        except (
-            ValueError,
-            KeyError,
-            TypeError,
-            OSError,
-            subprocess.SubprocessError,
-        ) as error:
-            entry["error"] = {"stage": "verification", "message": str(error)}
-            if result["selectedAttempt"] is not None:
-                result["selectedAttempt"] = None
-                Path(args.bundle).unlink(missing_ok=True)
-                break
-    save(output, result)
+    except (
+        ValueError,
+        KeyError,
+        TypeError,
+        OSError,
+        subprocess.SubprocessError,
+    ) as error:
+        result["publication"]["reason"] = (
+            f"Publication did not pass verification: {error}"
+        )
+    save(args.output, result)
+
+
+def public_receipt(record):
+    return {
+        key: record.get(key)
+        for key in ("target", "tree", "stage", "complete", "success", "reason")
+    }
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    commands = parser.add_subparsers(dest="command", required=True)
-    command = commands.add_parser("prepare")
-    for name in ("candidate", "diagnostics", "output"):
-        command.add_argument(f"--{name}", required=True)
-    command = commands.add_parser("check")
-    for name in ("plan", "proposal", "output"):
-        command.add_argument(f"--{name}", required=True)
-    command = commands.add_parser("validate")
-    for name in ("candidate", "baseline", "plan", "proposal", "target", "output"):
-        command.add_argument(f"--{name}", required=True)
-    command = commands.add_parser("revise")
-    for name in ("plan", "proposal", "validation", "output"):
-        command.add_argument(f"--{name}", required=True)
-    command = commands.add_parser("report")
-    for name in ("plan", "evidence", "candidate", "output", "bundle"):
-        command.add_argument(f"--{name}", required=True)
-    command = commands.add_parser("bundle")
-    for name in ("candidate", "plan", "proposal", "validation", "output"):
-        command.add_argument(f"--{name}", required=True)
-    args = parser.parse_args()
-    return {
-        "prepare": prepare,
-        "check": check,
-        "validate": validate,
-        "bundle": bundle,
-        "revise": revise,
-        "report": report,
-    }[args.command](args)
+    cli = argparse.ArgumentParser()
+    commands = cli.add_subparsers(dest="command", required=True)
+    for function, names in (
+        (prepare, "candidate diagnostics output"),
+        (check, "candidate plan context proposal draft output"),
+        (validate, "candidate plan draft target stage output"),
+        (revise, "plan context draft validation output"),
+        (model_context, "plan context output"),
+        (select, "plan draft validation output"),
+        (report, "plan evidence selected candidate output bundle"),
+    ):
+        parser = commands.add_parser(function.__name__.replace("_", "-"))
+        parser.set_defaults(handler=function)
+        for name in names.split():
+            parser.add_argument(
+                f"--{name}",
+                required=True,
+                choices=("focused", "final") if name == "stage" else None,
+            )
+    args = cli.parse_args()
+    return args.handler(args)
 
 
 if __name__ == "__main__":

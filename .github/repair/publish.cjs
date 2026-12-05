@@ -35,14 +35,18 @@ function updateBody(body, section) {
 function renderReport(report, compact = false) {
   const publication = report.publication;
   const outcome = publication.status === "published"
-    ? `Published repair commit: \`${publication.commit}\`. All eight builds and the required baselines passed for its exact tree.`
+    ? `Published repair commit: \`${publication.commit}\`. All eight final builds passed for its exact tree.`
     : publication.status === "publication-uncertain"
       ? "The branch update has an uncertain result. Owner review is required."
       : "No source changes were published. Owner review is required.";
   const sections = ["### automated remediation report", outcome,
-    `Failed build commit: \`${report.sha}\`. Baseline: \`${report.base}\`.`,
+    `Failed build commit: \`${report.sha}\`. PR base: \`${report.base}\`.`,
     "Cache uploads were not rerun. No merge or deployment occurred.",
-    `<pre>${plain(publication.reason ?? report.admission, 2000)}</pre>`];
+    `<pre>${plain(report.admission, 2000)}\n${plain(publication.reason, 2000)}</pre>`];
+  if (report.missingTargets.length) sections.push(`<pre>Missing initial diagnostics:\n${report.missingTargets.map(target => plain(target, 250)).join("\n")}</pre>`);
+  if (report.infrastructureTargets.length) sections.push(`<pre>Initial infrastructure failures:\n${report.infrastructureTargets.map(target => plain(target, 250)).join("\n")}</pre>`);
+  const formatBuilds = records => `<pre>${records.map(record =>
+    `${plain(record.target, 250)}: ${record.complete !== true ? "incomplete" : record.success === true ? "passed" : "failed"}\n${plain(record.reason, compact ? 300 : 2000)}`).join("\n\n")}</pre>`;
   if (report.jobs) sections.push(`<pre>${Object.entries(report.jobs).map(([name, job]) => `${plain(name, 100)}: ${plain(job.result, 30)}`).join("\n")}</pre>`);
   for (const attempt of report.attempts) {
     const proposal = attempt.proposal;
@@ -52,12 +56,11 @@ function renderReport(report, compact = false) {
     if (proposal) sections.push(`<pre>${plain(proposal.summary, 2000)}\n\n${plain(proposal.cause, compact ? 2000 : 6000)}</pre>`);
     if (attempt.error) sections.push(`<pre>${plain(attempt.error.stage, 100)}: ${plain(attempt.error.message, 2000)}</pre>`);
     sections.push(`<pre>Policy: ${attempt.policy.allowed ? "passed" : "not permitted"}\n${plain(attempt.policy.reason, 2000)}</pre>`);
-    if (attempt.changes.length) sections.push("Proposed changes:", `<pre>${attempt.changes.map(edit =>
-      `${plain(edit.path, 500)}:${edit.line} (${plain(edit.kind, 100)})`).join("\n")}</pre>`);
+    if (attempt.changes.length) sections.push("Changed paths:", `<pre>${attempt.changes.map(file => plain(file, 500)).join("\n")}</pre>`);
     if (attempt.diff) sections.push(`<details><summary>${applied ? "Published" : "Proposed, not published"} diff</summary>\n\n<pre>${plain(attempt.diff, compact ? 4000 : 600000)}${compact && attempt.diff.length > 4000 ? "\n[full diff is in the run artifact]" : ""}</pre>\n\n</details>`);
-    sections.push(attempt.validation.length ? `<pre>${attempt.validation.map(record =>
-      `${plain(record.target, 250)}: baseline=${plain(record.baseline, 30)}, repaired=${plain(record.repaired, 30)}, complete=${record.complete === true}\n${plain(record.reason, compact ? 300 : 2000)}`).join("\n\n")}</pre>` : "No target validation evidence is available for this attempt.");
+    sections.push(attempt.validation.length ? formatBuilds(attempt.validation) : "No focused build evidence is available for this attempt.");
   }
+  if (report.finalValidation.length) sections.push("#### final validation", formatBuilds(report.finalValidation));
   if (publication.error) sections.push(`<pre>Publication error: ${plain(publication.error, 2000)}</pre>`);
   if (!compact) sections.push(`PR description updated: ${publication.prUpdated === true}. Bot comment updated: ${publication.commentUpdated === true}.`);
   sections.push(`[view the run and the repair-report artifact](${report.runUrl})`);
@@ -94,19 +97,21 @@ async function publish({ github, context, core }, env = process.env) {
     verifyPr(pr, plan.sha);
     // check description ownership and size before any branch mutation
     updateBody(pr.body, renderReport(report, true) + " ".repeat(2048));
-    const bundle = fs.existsSync(env.REPAIR_BUNDLE) ? readJson(env.REPAIR_BUNDLE, 2 * 1024 * 1024) : null;
+    const bundle = fs.existsSync(env.REPAIR_BUNDLE) ? readJson(env.REPAIR_BUNDLE, 3 * 1024 * 1024) : null;
     if (bundle) {
       const selected = report.attempts.find(attempt => attempt.attempt === report.selectedAttempt);
       requireValue(selected?.policy.allowed === true && bundle.attempt === report.selectedAttempt
-        && bundle.sha === plan.sha && bundle.base === plan.base && shaPattern.test(bundle.tree),
+        && bundle.sha === plan.sha && bundle.base === plan.base && bundle.pr === plan.pr && shaPattern.test(bundle.tree)
+        && report.finalValidation.length === 8 && report.finalValidation.every(record =>
+          record.stage === "final" && record.complete === true && record.success === true && record.tree === bundle.tree),
       "The validated bundle does not match.");
       const entries = Object.entries(bundle.files);
-      requireValue(entries.length > 0 && entries.length <= 3, "Invalid repair file count.");
+      requireValue(entries.length > 0 && entries.length <= 6, "Invalid repair file count.");
       const commit = (await github.rest.git.getCommit({ ...repo, commit_sha: plan.sha })).data;
       const tree = [];
       for (const [file, content] of entries) {
-        requireValue(/^(?:modules\/features\/[A-Za-z0-9_./-]+\.nix|packages\/[A-Za-z0-9_./-]+\.(?:nix|patch))$/.test(file)
-          && !file.split("/").includes("..") && typeof content === "string"
+        requireValue(/^(?:modules\/features\/workstation\/(?:apps|gaming)\/[A-Za-z0-9_.-]+\.nix|overlays\/[A-Za-z0-9_./-]+\.nix|packages\/[A-Za-z0-9_./-]+\.(?:nix|patch))$/.test(file)
+          && file.split("/").every(part => part !== ".." && part !== "." && part !== "") && typeof content === "string"
           && Buffer.byteLength(content) <= 65536, "Invalid repair file.");
         const blob = await github.rest.git.createBlob({ ...repo, content: Buffer.from(content).toString("base64"), encoding: "base64" });
         tree.push({ path: file, mode: "100644", type: "blob", sha: blob.data.sha });
@@ -128,7 +133,7 @@ async function publish({ github, context, core }, env = process.env) {
       await github.rest.repos.createCommitStatus({
         ...repo, sha: newSha, context: "update-flake / repair-validation", state: "success",
         target_url: report.runUrl,
-        description: "All 8 repaired targets and required baseline builds passed. No uploads were run.",
+        description: "All 8 targets built from the exact repair tree. No uploads were run.",
       });
       publication.statusCreated = true;
       core.setOutput("repair-sha", newSha);
