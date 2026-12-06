@@ -221,9 +221,9 @@
               };
             in
             {
-              "XF86AudioPlay" = playerctl "spotify" "play-pause";
-              "XF86AudioNext" = playerctl "spotify" "next";
-              "XF86AudioPrev" = playerctl "spotify" "previous";
+              "XF86AudioPlay" = playerctl "spotifast" "play-pause";
+              "XF86AudioNext" = playerctl "spotifast" "next";
+              "XF86AudioPrev" = playerctl "spotifast" "previous";
 
               "Shift+XF86AudioPlay" = playerctl "firefox" "play-pause";
               "Shift+XF86AudioNext" = playerctl "firefox" "next";

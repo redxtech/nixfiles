@@ -14,11 +14,11 @@
         pkgs.appimageTools.wrapAppImage (finalAttrs: {
           pname = "sunbird";
           # match the loader build listed at https://assets.sunbird.tools/version.json
-          version = "2026.12.04.0009-2dfc98a";
+          version = "2026.12.06.0103-54433f4";
 
           src = pkgs.fetchurl {
             url = "https://assets.sunbird.tools/plugins/libphoenix-linux-x86_64.so";
-            hash = "sha256-YvJIFfTbt5OVDU9nlngVjVQXu58w6IG7os2XdsPvhD8=";
+            hash = "sha256-o2vYiBwx5R5V5TgQutfphLuFJVwpjh18jSVA/bTcxIg=";
           };
 
           # reuse phoenix's unpacked AppImage so both clients share one extraction
