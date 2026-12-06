@@ -85,6 +85,18 @@
           };
         };
 
+        programs.ghostty = {
+          enable = true;
+
+          installVimSyntax = true;
+          systemd = { };
+
+          settings = {
+            background-opacity-cells = "true";
+            notify-on-command-finish = "unfocused";
+          };
+        };
+
         programs.kitty =
           let
             colors = config.lib.stylix.colors.withHashtag;
