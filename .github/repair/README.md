@@ -14,7 +14,7 @@ repair runs after a manually dispatched update on `main` creates a PR and a buil
 | `repair-diagnose`, `repair-diagnose-2`, `repair-diagnose-3` | cumulative draft based on the preceding draft and its focused build failures |
 | `repair-focus`, `repair-focus-2`, `repair-focus-3` | builds of the actionable targets on fresh runners |
 | `repair-select` | exact draft with a complete, passing set of focused receipts |
-| `repair-validate` | builds of all eight workflow targets for the selected draft |
+| `repair-validate` | builds of every build target for the selected draft |
 | `repair-publish` | one verified repair commit on the existing PR branch, or a report with no branch change |
 
 an attempt can build a partial repair. a report without edits, a rejected or repeated draft, or the absence of actionable validation evidence ends automatic revision. original inputs are not rebuilt as a baseline. failed-jobs-only reruns do not reuse artifacts from earlier workflow attempts.
@@ -54,6 +54,6 @@ repository excerpts, upstream excerpts, and build logs can reach the configured 
 
 ## publication and reporting
 
-publication requires successful receipts for all eight targets from the same final draft. the publisher rebuilds the git tree from the checked edits and verifies it matches the tested tree. it checks the PR head and base before updating `automation/update-flake-inputs` with a non-force branch update. `update-flake / repair-validation` records the build result on the repair SHA. the initial failed run and its status remain unchanged.
+publication requires a successful receipt for each build target from the same final draft. the publisher rebuilds the git tree from the checked edits and verifies it matches the tested tree. it checks the PR head and base before updating `automation/update-flake-inputs` with a non-force branch update. `update-flake / repair-validation` records the build result on the repair SHA. the initial failed run and its status remain unchanged.
 
 `repair-report-<workflow-attempt>` contains `report.json`, `report.md`, and a cumulative diff for each admitted attempt. the managed PR description and bot comment summarize the same result. neither a proposed diff nor a focused build pass counts as publication. repair does not upload caches, merge the PR, or deploy a host.

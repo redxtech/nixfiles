@@ -23,6 +23,12 @@
 
         cargoHash = "sha256-lCnFdvWBbPdq08AvhD30+/9cfGwtRzOwrW5DhLGuA+g=";
 
+        nativeBuildInputs = [ pkgs.pkg-config ];
+        buildInputs = [
+          pkgs.oniguruma
+          pkgs.libgit2
+        ];
+
         passthru.updateScript = packageUpdateScripts.unstable;
 
         meta = {

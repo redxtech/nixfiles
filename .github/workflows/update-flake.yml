@@ -81,7 +81,7 @@ jobs:
             the `update-flake / validation` commit status reports the initial build
             and cache upload results for the update commit.
             up to three focused repair attempts can propose compatibility fixes for this PR.
-            all eight targets must build from the same draft before a repair commit is published.
+            every build target must pass on the same draft before a repair commit is published.
             the managed repair report lists proposed changes, build results, and the published commit.
             the run also uploads a repair-report artifact with exact diffs and action records.
             `update-flake / repair-validation` reports builds of the exact repaired tree.
@@ -148,9 +148,16 @@ jobs:
       fail-fast: false
       matrix:
         package:
+          - attic-client-ci
+          - attic-server
           - betterbird
+          - codebase-memory-mcp
+          - herdr
+          - himalaya-tui
           - input-custom
+          - kagi-mcp
           - secretspec
+          - sysdvr
           - voxtype-full
     steps:
       - uses: wimpysworld/nothing-but-nix@v12

@@ -35,7 +35,7 @@ function updateBody(body, section) {
 function renderReport(report, compact = false) {
   const publication = report.publication;
   const outcome = publication.status === "published"
-    ? `Published repair commit: \`${publication.commit}\`. All eight final builds passed for its exact tree.`
+    ? `Published repair commit: \`${publication.commit}\`. All final builds passed for its exact tree.`
     : publication.status === "publication-uncertain"
       ? "The branch update has an uncertain result. Owner review is required."
       : "No source changes were published. Owner review is required.";
@@ -100,9 +100,10 @@ async function publish({ github, context, core }, env = process.env) {
     const bundle = fs.existsSync(env.REPAIR_BUNDLE) ? readJson(env.REPAIR_BUNDLE, 3 * 1024 * 1024) : null;
     if (bundle) {
       const selected = report.attempts.find(attempt => attempt.attempt === report.selectedAttempt);
+      // match policy.py: eleven packages, three hosts, and one devShell
       requireValue(selected?.policy.allowed === true && bundle.attempt === report.selectedAttempt
         && bundle.sha === plan.sha && bundle.base === plan.base && bundle.pr === plan.pr && shaPattern.test(bundle.tree)
-        && report.finalValidation.length === 8 && report.finalValidation.every(record =>
+        && report.finalValidation.length === 15 && report.finalValidation.every(record =>
           record.stage === "final" && record.complete === true && record.success === true && record.tree === bundle.tree),
       "The validated bundle does not match.");
       const entries = Object.entries(bundle.files);
@@ -133,7 +134,7 @@ async function publish({ github, context, core }, env = process.env) {
       await github.rest.repos.createCommitStatus({
         ...repo, sha: newSha, context: "update-flake / repair-validation", state: "success",
         target_url: report.runUrl,
-        description: "All 8 targets built from the exact repair tree. No uploads were run.",
+        description: "All targets built from the exact repair tree. No cache uploads ran.",
       });
       publication.statusCreated = true;
       core.setOutput("repair-sha", newSha);

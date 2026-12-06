@@ -8,7 +8,19 @@ from pathlib import PurePosixPath
 TARGETS = {
     **{
         name: f".#packages.x86_64-linux.{name}"
-        for name in ("betterbird", "input-custom", "secretspec", "voxtype-full")
+        for name in (
+            "attic-client-ci",
+            "attic-server",
+            "betterbird",
+            "codebase-memory-mcp",
+            "herdr",
+            "himalaya-tui",
+            "input-custom",
+            "kagi-mcp",
+            "secretspec",
+            "sysdvr",
+            "voxtype-full",
+        )
     },
     **{
         name: f".#nixosConfigurations.{name}.config.system.build.toplevel"
