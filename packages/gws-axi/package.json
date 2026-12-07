@@ -1,6 +1,6 @@
 {
   "name": "gws-axi",
-  "version": "0.37.0",
+  "version": "0.38.0",
   "description": "AXI-compliant Google Workspace CLI — token-efficient TOON output, agent-guided auth setup, unified interface for Gmail, Calendar, Docs, Drive, Slides",
   "type": "module",
   "bin": {
