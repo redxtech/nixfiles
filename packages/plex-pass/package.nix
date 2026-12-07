@@ -22,12 +22,12 @@
     {
       packages = {
         plex-pass-raw = pkgs.plexRaw.overrideAttrs (old: rec {
-          version = "1.43.5.11079-b3b13e506";
+          version = "1.43.6.11212-fa660d0cd";
           name = "${old.pname}-${version}";
 
           src = pkgs.fetchurl {
-            url = "https://downloads.plex.tv/plex-media-server-new/1.43.5.11079-b3b13e506/debian/plexmediaserver_1.43.5.11079-b3b13e506_amd64.deb";
-            hash = "sha256-dOmnHJfgbW6SXMQ5gnkUH9g47p30RvkOdpYU+iyHogY=";
+            url = "https://downloads.plex.tv/plex-media-server-new/1.43.6.11212-fa660d0cd/debian/plexmediaserver_1.43.6.11212-fa660d0cd_amd64.deb";
+            hash = "sha256-v/zGZdP500Gre0YRDyZnDFbRvN8oA2pw0ehMMx/h22U=";
           };
 
           passthru = (old.passthru or { }) // {
