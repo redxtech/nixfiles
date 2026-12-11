@@ -10,19 +10,19 @@
       packages.sunbird =
         let
           phoenix = self'.packages.discord-phoenix;
+          pins = lib.importJSON ../discord-phoenix/pins.json;
         in
         pkgs.appimageTools.wrapAppImage (finalAttrs: {
           pname = "sunbird";
-          # match the loader build listed at https://assets.sunbird.tools/version.json
-          version = "2026.12.06.0103-54433f4";
+          inherit (pins.sunbird) version;
 
           src = pkgs.fetchurl {
-            url = "https://assets.sunbird.tools/plugins/libphoenix-linux-x86_64.so";
-            hash = "sha256-o2vYiBwx5R5V5TgQutfphLuFJVwpjh18jSVA/bTcxIg=";
+            inherit (pins.sunbird) url hash;
           };
 
-          # reuse phoenix's unpacked AppImage so both clients share one extraction
+          # reuse the extraction so both launchers run the same Phoenix build
           inherit (phoenix) contents;
+          passthru = { inherit (phoenix) updateScript; };
 
           extraBwrapArgs = [
             # keep the loader out of host-side helpers
@@ -43,7 +43,9 @@
               --add-mime-type=x-scheme-handler/discord \
               "$desktop"
 
-            cp -r ${finalAttrs.contents}/usr/share/icons "$out/share/"
+            if [[ -d ${finalAttrs.contents}/usr/share/icons ]]; then
+              cp -r ${finalAttrs.contents}/usr/share/icons "$out/share/"
+            fi
           '';
 
           meta = {

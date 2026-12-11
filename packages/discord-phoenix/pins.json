@@ -1,0 +1,12 @@
+{
+  "discord-phoenix": {
+    "version": "2.0.100825",
+    "url": "https://development.dl2.discordapp.net/distro/phoenix/development/linux/x64/2.0.100825/full.distro",
+    "hash": "sha256-DXwvix5nLvluDtKT46Urf/IEvJfuE2pXh/3+V73aVAI="
+  },
+  "sunbird": {
+    "version": "2026.12.10.1147-771cf46b9",
+    "url": "https://assets.sunbird.tools/plugins/libphoenix-linux-x86_64.so",
+    "hash": "sha256-vwpo/y7fbVGxsEVItaSmar1DZQ8n5QAqVdc65SY+OmU="
+  }
+}

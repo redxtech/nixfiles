@@ -1,15 +1,73 @@
 {
   perSystem =
-    { pkgs, lib, ... }:
     {
-      packages.discord-phoenix = pkgs.appimageTools.wrapType2 (finalAttrs: {
-        pname = "discord-phoenix";
-        version = "0.1.0.2498";
+      pkgs,
+      lib,
+      packageUpdateScripts,
+      ...
+    }:
+    let
+      pins = lib.importJSON ./pins.json;
 
-        # keep this build paired with the sunbird loader, which rejects gef01fa9
+      fallbackDesktopItem = pkgs.makeDesktopItem {
+        name = "com.discord.libdiscord";
+        desktopName = "Discord Phoenix";
+        exec = "discord-phoenix %u";
+        icon = "applications-internet";
+        categories = [
+          "Network"
+          "InstantMessaging"
+        ];
+        startupWMClass = "com.discord.libdiscord";
+      };
+
+      updateScript = lib.getExe (
+        packageUpdateScripts.nodeScript {
+          packageName = "discord-phoenix-and-sunbird";
+          script = ./update.mjs;
+          args = [ "packages/discord-phoenix" ];
+          runtimeInputs = [ pkgs.nix ];
+        }
+      );
+    in
+    {
+      packages.discord-phoenix = pkgs.appimageTools.wrapAppImage (finalAttrs: {
+        pname = "discord-phoenix";
+        inherit (pins.discord-phoenix) version;
+
         src = pkgs.fetchurl {
-          url = "https://dl.redeem.saarland/desktop/gd033504/discord-phoenix-linux-x64.AppImage";
-          hash = "sha256-NAqMDCyykU265/LyRIrlhRvFadrGG+6Znak1jhG/dyQ=";
+          inherit (pins.discord-phoenix) url hash;
+        };
+
+        # keep the existing FHS runtime with the Discord archive instead of the AppImage
+        contents =
+          pkgs.runCommand "${finalAttrs.pname}-${finalAttrs.version}-extracted"
+            {
+              nativeBuildInputs = [ pkgs.brotli ];
+            }
+            ''
+              mkdir -p "$out/usr"
+              brotli -dc ${finalAttrs.src} | tar -x -C "$out/usr" --strip-components=1 files
+
+              desktop="$out/usr/share/applications/com.discord.libdiscord.desktop"
+              if [[ ! -f "$desktop" ]]; then
+                install -Dm644 ${fallbackDesktopItem}/share/applications/com.discord.libdiscord.desktop "$desktop"
+              fi
+
+              for executable in discord-phoenix DiscordDevelopment; do
+                if [[ -x "$out/usr/bin/$executable" ]]; then
+                  printf '#!/bin/sh\nexec "$APPDIR/usr/bin/%s" "$@"\n' "$executable" > "$out/AppRun"
+                  chmod +x "$out/AppRun"
+                  exit 0
+                fi
+              done
+              echo "The Discord archive has no Phoenix executable." >&2
+              exit 1
+            '';
+
+        passthru = {
+          inherit (finalAttrs) contents;
+          inherit updateScript;
         };
 
         nativeBuildInputs = [
@@ -29,7 +87,9 @@
             --add-mime-type=x-scheme-handler/discord \
             "$desktop"
 
-          cp -r ${finalAttrs.contents}/usr/share/icons "$out/share/"
+          if [[ -d ${finalAttrs.contents}/usr/share/icons ]]; then
+            cp -r ${finalAttrs.contents}/usr/share/icons "$out/share/"
+          fi
         '';
 
         meta = {
