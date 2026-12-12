@@ -17,6 +17,7 @@ TARGETS = {
             "himalaya-tui",
             "input-custom",
             "kagi-mcp",
+            "osewa",
             "secretspec",
             "sysdvr",
             "voxtype-full",
@@ -36,7 +37,7 @@ INFRASTRUCTURE = re.compile(
     re.IGNORECASE,
 )
 PROTECTED_PACKAGE = re.compile(
-    r"^(attic-|secrets|cockpit$|cyber-mux$|home-assistant$|mcp-remote$|reboot-to-windows$)"
+    r"^(attic-|secrets|cockpit$|cyber-mux$|home-assistant$|mcp-remote$|osewa$|reboot-to-windows$)"
 )
 PROTECTED_LINE = re.compile(
     r"\b(?:do(?:Install|Dist|Native|Cross)?Check|dontCheck|checkPhase|installCheckPhase|"

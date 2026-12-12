@@ -37,6 +37,8 @@
           "${name}.${domain}";
       in
       {
+        imports = [ self.nixosModules.osewa ];
+
         services.openssh = {
           enable = true;
           settings = {
@@ -82,6 +84,12 @@
           );
 
           startAgent = false;
+        };
+
+        services.osewa = {
+          enable = true;
+          openFirewall = true;
+          user = host.settings.base.primaryUser;
         };
 
         # mobile shell

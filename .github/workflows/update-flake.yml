@@ -156,6 +156,7 @@ jobs:
           - himalaya-tui
           - input-custom
           - kagi-mcp
+          - osewa
           - secretspec
           - sysdvr
           - voxtype-full
