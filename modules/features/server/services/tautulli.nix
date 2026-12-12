@@ -2,7 +2,12 @@
 
 {
   den.aspects.tautulli.nixos =
-    { config, host, ... }:
+    {
+      config,
+      host,
+      lib,
+      ...
+    }:
     let
       server = host.settings.server;
       port = 8181;
@@ -29,6 +34,12 @@
           ((self.lib.server.volumes server).config "tautulli")
           "${server.configRoot}/plex/Plex Media Server/Logs:/Logs"
         ];
+      };
+
+      systemd.services.docker-tautulli.serviceConfig = {
+        # watchtower can cause a clean exit when it replaces the container
+        Restart = lib.mkForce "always";
+        RestartSec = "15s";
       };
     };
 }
