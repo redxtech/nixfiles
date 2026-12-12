@@ -48,6 +48,9 @@
 
         };
 
+        programs.antigravity-cli.enable = true;
+        programs.antigravity-cli.package = llmAgentsPackages.antigravity-cli;
+
         programs.codex.enable = true;
         programs.codex.package = llmAgentsPackages.codex;
 
