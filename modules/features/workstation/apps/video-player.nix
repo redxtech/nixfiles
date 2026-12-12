@@ -20,6 +20,9 @@
           a = "vf toggle vflip";
           g = "vf toggle hflip";
 
+          MBTN_RIGHT = "cycle pause";
+          "Shift+MBTN_RIGHT" = "script-binding select/context-menu";
+
           WHEEL_UP = "osd-msg-bar seek -10";
           WHEEL_DOWN = "osd-msg-bar seek 10";
           WHEEL_LEFT = "osd-msg-bar seek -5";
