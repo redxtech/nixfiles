@@ -50,6 +50,23 @@
               };
         };
 
+        programs.antigravity-cli = {
+          enableMcpIntegration = true;
+          mcpServers.github = lib.mkIf (config.programs.mcp.servers ? github) {
+            # agy does not interpolate ${VAR} in stdio args, so expand the secret in the wrapper
+            command = toString (
+              pkgs.writeShellScript "mcp-github-wrapper" ''
+                set -euo pipefail
+                MCP_GITHUB_KEY="$(< ${lib.escapeShellArg config.sops.secrets.mcp-github-key.path})"
+                exec ${lib.getExe self'.packages.mcp-remote} \
+                  "https://api.githubcopilot.com/mcp/" \
+                  --header "Authorization:Bearer $MCP_GITHUB_KEY"
+              ''
+            );
+            type = "stdio";
+          };
+        };
+
         home.packages = [
           self'.packages.codebase-memory-mcp
           self'.packages.mcp-remote

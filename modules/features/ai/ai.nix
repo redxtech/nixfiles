@@ -28,28 +28,16 @@
             # pi-lcm uses better-sqlite3, which is unsupported by pi's bun runtime.
             package = llmAgentsPackages.pi.override { useBun = false; };
             extraPackages = [
-              pkgs.defuddle
               pkgs.gcc
               pkgs.gnumake
-              pkgs.jq
-              pkgs.python3
-              llmAgentsPackages.rtk
-              selfPackages.cyber-mux
-              selfPackages.docker-axi
-              selfPackages.gh-axi
-              selfPackages.gws-axi
-              selfPackages.kagi-mcp
-              selfPackages.karakeep-cli
-              selfPackages.kubernetes-axi
-              selfPackages.mcp-remote
-              selfPackages.strava-mcp
-              selfPackages.super-productivity-mcp
             ];
           };
 
           antigravity-cli = {
             enable = true;
             package = llmAgentsPackages.antigravity-cli;
+            mutableSettings = true;
+            context.AGENTS = ./agents/AGENTS.md;
           };
 
           codex = {
@@ -73,7 +61,19 @@
           llmAgentsPackages.tuicr # code review tool
 
           pkgs.bun # a lot of tools use bun
+          pkgs.defuddle
+          pkgs.jq
+          pkgs.python3
           # pkgs.dolt # git for data
+
+          # shared agent CLI and MCP tools
+          selfPackages.cyber-mux
+          selfPackages.docker-axi
+          selfPackages.gh-axi
+          selfPackages.gws-axi
+          selfPackages.karakeep-cli
+          selfPackages.kubernetes-axi
+          selfPackages.strava-mcp
         ];
       };
 
