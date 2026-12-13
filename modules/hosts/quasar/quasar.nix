@@ -78,6 +78,8 @@
 
         portainer.dataDir = "/pool/data/portainer";
 
+        t3-code.allowLan = true;
+
         tailscale.advertiseTags = [ "tag:server" ];
 
         tunnel.id = "7f867cbe-8898-4ff6-be4c-8a3ab626b456";
@@ -91,6 +93,7 @@
       den.aspects.quasar-fs
       den.aspects.quasar-igpu
       den.aspects.server
+      den.aspects.ai
       den.aspects.cliproxyapi._.server
       den.aspects.cache._.server
       den.aspects.tunnel

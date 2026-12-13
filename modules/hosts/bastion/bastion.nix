@@ -19,6 +19,7 @@
       };
 
       network.ip = "192.168.1.55";
+      t3-code.allowLan = true;
       tunnel.id = "10f40833-b341-4f16-9920-2b5796744e15";
       tinyauth = {
         secretsFile = ../../../secrets/hosts/bastion/secrets.yaml;

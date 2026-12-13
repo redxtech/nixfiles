@@ -43,6 +43,7 @@
       den.aspects.voice-typing
 
       # include workstation-only sub-aspects
+      den.aspects.ai._.for-workstation
       den.aspects.bluetooth._.for-workstation
       den.aspects.editor._.for-workstation
       den.aspects.networking._.for-workstation
