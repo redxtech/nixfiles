@@ -1,4 +1,4 @@
-const requiredJobs = ["update", "packages", "systems", "devshell"];
+const requiredJobs = ["update", "packages", "systems", "homes", "devshell"];
 
 module.exports = async ({ github, context, core }, env = process.env) => {
   const needs = JSON.parse(env.NEEDS_JSON);
@@ -22,7 +22,7 @@ module.exports = async ({ github, context, core }, env = process.env) => {
       ...status,
       state: "pending",
       description:
-        "Package, system, devShell builds and cache uploads are pending.",
+        "Package, system, home, devShell builds and cache uploads are pending.",
     });
     return;
   }
@@ -62,7 +62,7 @@ module.exports = async ({ github, context, core }, env = process.env) => {
       ...status,
       state: success ? "success" : "failure",
       description: success
-        ? "All package, system, devShell builds and cache uploads passed."
+        ? "All package, system, home, devShell builds and cache uploads passed."
         : "Validation failed, was cancelled, or did not complete.",
     });
   }

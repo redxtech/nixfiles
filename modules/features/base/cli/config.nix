@@ -1,7 +1,13 @@
 {
   den.aspects.cli-config = {
     homeManager =
-      { config, pkgs, ... }:
+      {
+        config,
+        pkgs,
+        lib,
+        host,
+        ...
+      }:
       {
         xdg.configFile."ente/config.yaml".source =
           let
@@ -9,7 +15,8 @@
             settings.endpoint.api = "https://api.photos.super.fish";
           in
           settingsFormat.generate "config.yaml" settings;
-
+      }
+      // lib.optionalAttrs (host != null && host ? class) {
         sops.secrets.streamrip = {
           key = "config.toml";
           sopsFile = ../../../../secrets/users/gabe/streamrip.yaml;

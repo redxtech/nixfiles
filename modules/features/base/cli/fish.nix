@@ -6,12 +6,14 @@
       config,
       pkgs,
       lib,
+      host,
       ...
     }:
     let
       language = name: text: text;
       hasPackage = pname: lib.any (p: p ? pname && p.pname == pname) config.home.packages;
       hasRipgrep = hasPackage "ripgrep";
+      hasSops = host != null && host ? class;
     in
     {
       home.packages = with pkgs; [
@@ -180,6 +182,20 @@
             set colored_command (echo -- "$argv" | fish_indent --ansi)
             echo "$(set_color magenta)~~>$(set_color normal) $colored_command"
             $argv
+          '';
+
+          # watch alternative
+          # script provides a pty so the command keeps its colours
+          w = ''
+            tput sc
+            while true
+                set -l out (SHELL=(status fish-path) ${lib.getExe' pkgs.util-linux "script"}kgcgffkrbcbbgfvghfidbuhfhhdhhifiug
+                    /bin/script -qec "$argv" /dev/null | string collect)
+                tput rc
+                tput ed
+                echo $out
+                sleep 2
+            end
           '';
 
           # why's it called 'o'? because it's really good ;)
@@ -370,8 +386,10 @@
           # theme
           # fish_config theme choose "Dracula"
 
-          # kitty integration
-          set --global KITTY_INSTALLATION_DIR "${config.programs.kitty.package}/lib/kitty"
+          ${lib.optionalString config.programs.kitty.enable ''
+            # kitty integration
+            set --global KITTY_INSTALLATION_DIR "${config.programs.kitty.package}/lib/kitty"
+          ''}
 
           # use vim cursors
           set fish_cursor_default     block      blink
@@ -397,8 +415,10 @@
           # complete -c cdeploy -a '(__fish_nixos_remote_complete)' -f
           # complete -c rdeploy -a '(__fish_nixos_remote_complete)' -f
 
-          # add completion for home assistant cli
-          eval (_HASS_CLI_COMPLETE=fish_source ${pkgs.home-assistant-cli}/bin/hass-cli)
+          ${lib.optionalString (hasPackage "home-assistant-cli") ''
+            # add completion for home assistant cli
+            eval (_HASS_CLI_COMPLETE=fish_source ${pkgs.home-assistant-cli}/bin/hass-cli)
+          ''}
         '';
 
         shellInit = language "fish" ''
@@ -407,12 +427,15 @@
             source ${config.xdg.configHome}/fish/env.local.fish
           end
 
-          if test -f ${config.sops.secrets."local.env".path};
-            source ${config.sops.secrets."local.env".path}
-          end
+          ${lib.optionalString hasSops ''
+            if test -f ${config.sops.secrets."local.env".path};
+              source ${config.sops.secrets."local.env".path}
+            end
+          ''}
         '';
       };
-
+    }
+    // lib.optionalAttrs hasSops {
       sops.secrets."local.env".sopsFile = ../../../../secrets/users/gabe/env.yaml;
     };
 }

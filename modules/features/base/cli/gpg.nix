@@ -8,7 +8,7 @@
         ...
       }:
       let
-        inherit (host.settings.base) hasDisplay;
+        hasDisplay = host.settings.base.hasDisplay or false;
 
         pinentryPkgs =
           (lib.optionals hasDisplay (

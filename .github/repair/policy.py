@@ -27,6 +27,7 @@ TARGETS = {
         name: f".#nixosConfigurations.{name}.config.system.build.toplevel"
         for name in ("bastion", "voyager", "quasar")
     },
+    "deck": '.#homeConfigurations."gabe@deck".activationPackage',
     "devshell": ".#devShells.x86_64-linux.default",
 }
 SHA = re.compile(r"[0-9a-f]{40}\Z")

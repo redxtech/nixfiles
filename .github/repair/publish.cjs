@@ -100,10 +100,10 @@ async function publish({ github, context, core }, env = process.env) {
     const bundle = fs.existsSync(env.REPAIR_BUNDLE) ? readJson(env.REPAIR_BUNDLE, 3 * 1024 * 1024) : null;
     if (bundle) {
       const selected = report.attempts.find(attempt => attempt.attempt === report.selectedAttempt);
-      // match policy.py: eleven packages, three hosts, and one devShell
+      // match policy.py: twelve packages, three hosts, one home, and one devShell
       requireValue(selected?.policy.allowed === true && bundle.attempt === report.selectedAttempt
         && bundle.sha === plan.sha && bundle.base === plan.base && bundle.pr === plan.pr && shaPattern.test(bundle.tree)
-        && report.finalValidation.length === 15 && report.finalValidation.every(record =>
+        && report.finalValidation.length === 17 && report.finalValidation.every(record =>
           record.stage === "final" && record.complete === true && record.success === true && record.tree === bundle.tree),
       "The validated bundle does not match.");
       const entries = Object.entries(bundle.files);

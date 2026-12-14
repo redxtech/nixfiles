@@ -1,18 +1,43 @@
-{ inputs, self, ... }:
+{
+  inputs,
+  lib,
+  self,
+  ...
+}:
 
 {
   # deploy-rs
 
-  flake.deploy.nodes = builtins.mapAttrs (name: value: {
-    hostname = name;
-    sshUser = "root";
-    fastConnection = true;
-    remoteBuild = false;
-    skipChecks = true;
-    profiles.system.path =
-      inputs.deploy-rs.lib.${value.pkgs.stdenv.hostPlatform.system}.activate.nixos
-        value;
-  }) self.nixosConfigurations;
+  flake.deploy.nodes =
+    builtins.mapAttrs (name: value: {
+      hostname = name;
+      sshUser = "root";
+      fastConnection = true;
+      remoteBuild = false;
+      skipChecks = true;
+      profiles.system.path =
+        inputs.deploy-rs.lib.${value.pkgs.stdenv.hostPlatform.system}.activate.nixos
+          value;
+    }) self.nixosConfigurations
+    // lib.mapAttrs' (
+      name: value:
+      let
+        parts = lib.splitString "@" name;
+        user = builtins.elemAt parts 0;
+        hostname = builtins.elemAt parts 1;
+      in
+      lib.nameValuePair hostname {
+        inherit hostname;
+        sshUser = user;
+        fastConnection = true;
+        remoteBuild = false;
+        skipChecks = true;
+        profiles.home-manager = {
+          inherit user;
+          path = inputs.deploy-rs.lib.${value.pkgs.stdenv.hostPlatform.system}.activate.home-manager value;
+        };
+      }
+    ) (lib.filterAttrs (name: _: lib.hasInfix "@" name) self.homeConfigurations);
 
   perSystem =
     {

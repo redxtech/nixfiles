@@ -69,12 +69,12 @@ jobs:
           body: |
             update all inputs in `flake.lock`.
 
-            this workflow builds `bastion`, `voyager`, `quasar`,
+            this workflow builds `bastion`, `voyager`, `quasar`, `gabe@deck`,
             the default `x86_64-linux` devShell, and select packages.
-            package closures, locally built system outputs, and the devShell
+            package closures, locally built system and home outputs, and the devShell
             closure are uploaded to `gabedunn` Cachix.
             attic also receives locally built outputs and the complete package,
-            system, and devShell closures.
+            system, home, and devShell closures.
 
             the pull request is created before the builds, so its existence
             does not indicate that validation passed.
@@ -114,7 +114,7 @@ jobs:
 
   report:
     name: report validation results
-    needs: [update, status, packages, systems, devshell]
+    needs: [update, status, packages, systems, homes, devshell]
     if: ${{ always() && needs.update.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -254,6 +254,57 @@ jobs:
       # - name: push final system closure
       #   run: cachix push --jobs 2 --num-concurrent-chunks 1 gabedunn ./result-system
 
+  homes:
+    name: build ${{ matrix.home }}
+    needs: [update, packages]
+    if: ${{ !cancelled() && needs.update.result == 'success' && needs.update.outputs.should-build == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - id: deck
+            home: gabe@deck
+    steps:
+      - uses: wimpysworld/nothing-but-nix@v12
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.update.outputs.build-ref }}
+          persist-credentials: false
+      - name: configure Nix builder
+        uses: ./.github/actions/nix-builder
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          cachix-signing-key: ${{ secrets.CACHIX_SIGNING_KEY }}
+          tailscale-client-id: ${{ vars.TS_CI_CLIENT_ID }}
+          tailscale-audience: ${{ vars.TS_CI_AUDIENCE }}
+          # keep explicit full-home uploads opt-in for the small cache
+          cachix-push-filter: "-home-manager-generation"
+      - name: build home
+        id: build
+        env:
+          HOME_CONFIG: ${{ matrix.home }}
+          ATTIC_TOKEN: ${{ secrets.ATTIC_TOKEN }}
+          BUILD_REF: ${{ needs.update.outputs.build-ref }}
+          BUILD_DIAGNOSTIC_DIR: ${{ runner.temp }}/build-diagnostic
+        run: |
+          bash .github/scripts/attic-ci.sh --result ./result-home \
+            bash .github/scripts/build-target.sh ".#homeConfigurations.\"${HOME_CONFIG}\".activationPackage" ./result-home
+      - name: upload home diagnostic
+        if: ${{ always() && steps.build.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-diagnostic-home-${{ matrix.id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/build-diagnostic/
+          if-no-files-found: warn
+          retention-days: 14
+
   devshell:
     name: build and cache default devShell
     needs: [update, packages]
@@ -300,11 +351,11 @@ jobs:
 
   repair-plan:
     name: classify failed update builds
-    needs: [update, packages, systems, devshell]
+    needs: [update, packages, systems, homes, devshell]
     if: >-
       ${{ !cancelled() && github.ref == 'refs/heads/main' &&
           needs.update.result == 'success' && needs.update.outputs.has-pr == 'true' &&
-          (needs.packages.result == 'failure' || needs.systems.result == 'failure' || needs.devshell.result == 'failure') }}
+          (needs.packages.result == 'failure' || needs.systems.result == 'failure' || needs.homes.result == 'failure' || needs.devshell.result == 'failure') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
