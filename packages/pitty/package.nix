@@ -18,7 +18,7 @@
             ;
 
           pname = "pitty";
-          version = "0.6.54";
+          version = "1.3.4";
         in
         buildNpmPackage {
           inherit pname version;
@@ -27,10 +27,10 @@
             owner = "mistrjirka";
             repo = "PiTTy";
             tag = "v${version}";
-            hash = "sha256-mjaWDzbQCE1Lo6cXApdhTx7IVcYP8czEhlrQ1bcUi7s=";
+            hash = "sha256-XVO3M8WsYS/MDP/jM9vvzJn9WFoR3nT4L8VKfTMvHH4=";
           };
 
-          npmDepsHash = "sha256-MOhobqxOysFpTqwKbsWt/n0/3khvNYaYbgUSwegeRmM=";
+          npmDepsHash = "sha256-yxi3nnL28cdjLskmTiS2V93WxoysWPH916nS0w23NqE=";
           npmDepsFetcherVersion = 2;
 
           nativeBuildInputs = [ makeWrapper ];

@@ -21,13 +21,13 @@
             ;
 
           pname = "gh-axi";
-          version = "0.1.51";
+          version = "0.1.53";
 
           src = fetchFromGitHub {
             owner = "kunchenguid";
             repo = pname;
             tag = "gh-axi-v${version}";
-            hash = "sha256-YBn6fv1MwBM8L4xE42s+82cDjfFrF1mvBjA1H5NCQ6k=";
+            hash = "sha256-799bHizTuLD2R08YP/WBqxCq5c58qR4aas+Z1eTnn3Q=";
           };
         in
         stdenvNoCC.mkDerivation {

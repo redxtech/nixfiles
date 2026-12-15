@@ -9,11 +9,11 @@
     {
       packages.deadlock-plus = pkgs.stdenv.mkDerivation (finalAttrs: {
         pname = "deadlock-plus";
-        version = "0.15.0";
+        version = "0.16.0";
 
         src = pkgs.fetchurl {
           url = "https://github.com/deadlock-plus/deadlock-plus/releases/download/v${finalAttrs.version}/Deadlock-Plus_${finalAttrs.version}_amd64.deb";
-          hash = "sha256-9Yki7PA8cGHls7f2IXzg6fC3VTisuDYNgtUVCOp4bUM=";
+          hash = "sha256-P6BdCPjSQZZIzlWgK2/dcK7ojwi9th/s05UmhR0/Gbg=";
         };
 
         nativeBuildInputs = [

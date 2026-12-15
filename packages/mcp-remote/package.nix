@@ -20,13 +20,13 @@
             ;
 
           pname = "mcp-remote";
-          version = "0.16.6";
+          version = "0.18.3";
 
           src = fetchFromGitHub {
             owner = "geelen";
             repo = "mcp-remote";
             rev = "v${version}";
-            hash = "sha256-DQGo8IegqRFNNhyOC3isRc1WHH9GIoFiKvKfpF27H98=";
+            hash = "sha256-pSz3jXMpZ6IvS/O53MqM1ktJ6QK9/Nm58p9+0C4fGOU=";
           };
         in
         stdenvNoCC.mkDerivation {
@@ -35,7 +35,7 @@
           pnpmDeps = fetchPnpmDeps {
             inherit pname version src;
             fetcherVersion = 4;
-            hash = "sha256-XnC8DHW+HT8FD/BFLnrJs6iBfRy3geauLhsBtx/XMMY=";
+            hash = "sha256-OJXBNP0ms9E+V8o3xFqruPYUf7I4belz4faYSliBvHE=";
           };
 
           nativeBuildInputs = [

@@ -74,13 +74,13 @@
     {
       packages.osewa = pkgs.rustPlatform.buildRustPackage (finalAttrs: {
         pname = "osewa";
-        version = "0.1.8";
+        version = "0.1.9";
 
         src = pkgs.fetchFromGitHub {
           owner = "rjyo";
           repo = "osewa";
           tag = "v${finalAttrs.version}";
-          hash = "sha256-3MJvLRx24ILJObhCWLPvwSoT6OYXFhltLAxzZweYHNo=";
+          hash = "sha256-EScDKEesmeD4Jnfi/RD1BeH82QB6Madq97icE2Hoot8=";
         };
 
         cargoHash = "sha256-FJZvddnejwewBV/rdh8dripYlfIKpqAA8RVBiKPZqP0=";

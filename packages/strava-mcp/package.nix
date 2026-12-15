@@ -9,11 +9,11 @@
     {
       packages.strava-mcp = pkgs.buildNpmPackage (finalAttrs: {
         pname = "strava-mcp";
-        version = "1.2.1";
+        version = "1.5.0";
 
         src = pkgs.fetchurl {
           url = "https://registry.npmjs.org/@r-huijts/strava-mcp-server/-/strava-mcp-server-${finalAttrs.version}.tgz";
-          hash = "sha256-r0ZTAVHyzXwULMSJBpUpb+eJ5PbZ/HoGcIriBQCEpmA=";
+          hash = "sha256-u0Qicrn6Yg+38I2nLyOEbBz5+WDo0UkYMXJbfYg22Y4=";
         };
 
         npmDepsHash = "sha256-HFoxTbNfaRX22AYlScL5TFRADvvVZGVvfStXfeSe/+A=";
