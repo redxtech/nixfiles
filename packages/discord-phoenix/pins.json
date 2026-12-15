@@ -1,12 +1,12 @@
 {
   "discord-phoenix": {
-    "version": "2.0.100825",
-    "url": "https://development.dl2.discordapp.net/distro/phoenix/development/linux/x64/2.0.100825/full.distro",
-    "hash": "sha256-DXwvix5nLvluDtKT46Urf/IEvJfuE2pXh/3+V73aVAI="
+    "version": "2.0.101321",
+    "url": "https://stable.dl2.discordapp.net/distro/phoenix/stable/linux/x64/2.0.101321/full.distro",
+    "hash": "sha256-UMvHljG9H0JvAbd1MzwMLVeapOVlwifYu7X+OMYShXc="
   },
   "sunbird": {
-    "version": "2026.12.10.1147-771cf46b9",
+    "version": "2026.12.14.2141-30a86732d",
     "url": "https://assets.sunbird.tools/plugins/libphoenix-linux-x86_64.so",
-    "hash": "sha256-vwpo/y7fbVGxsEVItaSmar1DZQ8n5QAqVdc65SY+OmU="
+    "hash": "sha256-JOLOI7seMubPAR/qMV3VPNwwUDLC2p9RCI6OX+AjfJQ="
   }
 }

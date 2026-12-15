@@ -11,28 +11,28 @@
         ;
 
       pname = "moshi-hook";
-      version = "0.4.80";
+      version = "0.4.83";
 
       sources = {
         x86_64-linux = {
           os = "Linux";
           arch = "x86_64";
-          hash = "sha256-GqAMJlKMKQamzke/T+NFnmZuwa9AQ7CVu9Lz2nTRfoU=";
+          hash = "sha256-tWySKaPsYsXc0FrDLEl4XzLzm1KJXHL/ChLDs3/RoIQ=";
         };
         aarch64-linux = {
           os = "Linux";
           arch = "arm64";
-          hash = "sha256-eIWqsqakpNfpUR4AkThGDA6j+IQFkzIBECMTxOQl2Qo=";
+          hash = "sha256-IasNgcKFF/5O9T02vjgcImjSdNcLhEnJOZ4AOMggJp4=";
         };
         x86_64-darwin = {
           os = "Darwin";
           arch = "x86_64";
-          hash = "sha256-rZwUHcJtXH0ktq8+fWNsN2NPXvkK+8CSWCNKgNy2jVs=";
+          hash = "sha256-4rM+StoZwFwQ+2bvND/ygOLo5VTlE+6CJeQfnO3UKQ8=";
         };
         aarch64-darwin = {
           os = "Darwin";
           arch = "arm64";
-          hash = "sha256-ato26OJw0/CifCv4nK/S/U1sEYcz4cj5mq3zQq09I+U=";
+          hash = "sha256-qs9ltz9nAC3J2NAqIlN51YGMoBZrgOgpJUSPgsGxNLI=";
         };
       };
       source = sources.${stdenv.hostPlatform.system};

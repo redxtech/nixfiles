@@ -18,17 +18,17 @@
             ;
 
           pname = "cyber-mux";
-          version = "0.12.0";
+          version = "0.14.0";
         in
         buildNpmPackage {
           inherit pname version;
 
           src = fetchurl {
             url = "https://registry.npmjs.org/cyber-mux/-/cyber-mux-${version}.tgz";
-            hash = "sha256-xdgNfwolCVBskp4+p0M36SQc1L0Op7TSxKlAvZIF7vQ=";
+            hash = "sha256-vkR8y6L6jTx8m2TVKnhE8Z3MoCrR4K4kY5jVY9+RuDE=";
           };
 
-          npmDepsHash = "sha256-Qip47bbiaSMX/gC0fVCVggVN8xDdiqWRPXCeXcUP8WQ=";
+          npmDepsHash = "sha256-q6eZnYiO0BFHORWEmDLdaHiaCShH6c7yOaNfpDpzTuM=";
           npmDepsFetcherVersion = 2;
 
           nativeBuildInputs = [ makeWrapper ];

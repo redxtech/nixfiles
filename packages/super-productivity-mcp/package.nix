@@ -16,7 +16,7 @@
             ;
 
           pname = "super-productivity-mcp";
-          version = "1.8.0";
+          version = "1.8.2";
         in
         buildNpmPackage {
           inherit pname version;
@@ -25,10 +25,10 @@
             owner = "b0x42";
             repo = "Super-Productivity-MCP";
             rev = "v${version}";
-            hash = "sha256-9qoG/tCSFXPDwu32qUCqOGoe+7mxlLcWME2F12wDnj8=";
+            hash = "sha256-AdCQO3HT74s8yoqfCUYjVu2reTivVltPIJRdh8mKFgo=";
           };
 
-          npmDepsHash = "sha256-dlM7QtFPBT0uApbekTo2wQNmjNGuwZAy7rA36iIBcBw=";
+          npmDepsHash = "sha256-fXVMr/ksXAnTywMu+3lCyHs0VO3LSrX6vy39I76QmyE=";
 
           nativeBuildInputs = [ zip ];
 

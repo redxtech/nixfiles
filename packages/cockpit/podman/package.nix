@@ -16,14 +16,14 @@
             ;
 
           pname = "cockpit-podman";
-          version = "133";
+          version = "134";
         in
         stdenv.mkDerivation {
           inherit pname version;
 
           src = fetchzip {
             url = "https://github.com/cockpit-project/cockpit-podman/releases/download/${version}/cockpit-podman-${version}.tar.xz";
-            hash = "sha256-6iLzbGmhS3jk3I0DydkOrQfCNPChklnNEKzfQpIL4/o=";
+            hash = "sha256-MGZBU/ffo2NnrSsXoG+BynxNSlsA4+CMgKLKeENaYbI=";
           };
 
           nativeBuildInputs = [ gettext ];

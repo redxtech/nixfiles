@@ -9,13 +9,13 @@
     {
       packages.codebase-memory-mcp = pkgs.stdenv.mkDerivation (finalAttrs: {
         pname = "codebase-memory-mcp";
-        version = "0.12.1";
+        version = "0.13.0";
 
         src = pkgs.fetchFromGitHub {
           owner = "DeusData";
           repo = "codebase-memory-mcp";
           tag = "v${finalAttrs.version}";
-          hash = "sha256-qmLm6jALuPUh6+gSEmWzECWL7AC8HOHAbUHDpYOJlbs=";
+          hash = "sha256-6CSD2sSnqUklUjlt4/u3oY30Dlm+H9P3w+xPY7FIiZQ=";
         };
 
         nativeBuildInputs = [ pkgs.gnumake ];

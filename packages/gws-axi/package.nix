@@ -16,17 +16,17 @@
             ;
 
           pname = "gws-axi";
-          version = "0.37.0";
+          version = "0.40.0";
         in
         buildNpmPackage {
           inherit pname version;
 
           src = fetchurl {
             url = "https://registry.npmjs.org/${pname}/-/${pname}-${version}.tgz";
-            hash = "sha256-+tqZIfZSRAvx2PSswBjFeQKZ5pSWR7d+gpQ09QUWsUA=";
+            hash = "sha256-MJQtv7xn0tlCRCMHl53dObr5bzXSZ5npMZfkluNmetM=";
           };
 
-          npmDepsHash = "sha256-0WibX1lAfFycbihiRBpOPRJei+97jVUlEd+fzcqs0kA=";
+          npmDepsHash = "sha256-scR9CrH6HAtrWmW1R0PAsfg5sDteizYYTM8fYeWS6p8=";
           npmDepsFetcherVersion = 2;
 
           # keep the runtime manifest and lockfile from the same published release
