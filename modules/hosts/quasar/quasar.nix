@@ -138,6 +138,9 @@
       # TODO: see if this is still needed
       boot.kernel.sysctl."net.ipv4.ip_forward" = 1;
 
+      # expose NCT6793D motherboard fan and temperature sensors on ASUS Z170 PRO GAMING
+      boot.kernelModules = [ "nct6775" ];
+
       # TODO: should i switch it to 75d9f980 ? (etc/machine-id)
       networking.hostId = "74996f49";
 

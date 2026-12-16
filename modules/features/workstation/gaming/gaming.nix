@@ -25,7 +25,8 @@
         hardware.xone.enable = true;
         services.udev.packages = [ pkgs.game-devices-udev-rules ];
 
-        environment.sessionVariables.PROTONPATH = "${inputs'.chaotic.packages.proton-cachyos}";
+        environment.sessionVariables.PROTONPATH = "${inputs'.chaotic.packages.proton-cachyos-bin_edge.steamcompattool
+        }";
 
         environment.systemPackages =
           with pkgs;
@@ -42,7 +43,7 @@
             faugus-launcher # gui for umu-launcher
             (lutris.override {
               extraPkgs = p: [
-                inputs'.chaotic.packages.proton-ge-custom # instead of p.proton-ge-bin
+                inputs'.chaotic.packages.proton-ge-bin_edge.steamcompattool # instead of p.proton-ge-bin
                 p.umu-launcher
                 p.wine
               ];

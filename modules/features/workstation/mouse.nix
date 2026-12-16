@@ -22,6 +22,9 @@
         userService.enable = true;
         userService.batteryIcons = "symbolic";
       };
+
+      # nixpkgs's solaar unit only orders after dbus.service, so it races compositor readiness
+      systemd.user.services.solaar.after = [ "graphical-session.target" ];
     };
 
     homeManager =

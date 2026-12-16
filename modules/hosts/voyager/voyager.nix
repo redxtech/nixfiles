@@ -96,6 +96,7 @@
       den.aspects.ai
       den.aspects.gpu
       den.aspects.network-mounts
+      den.aspects.streaming
       den.aspects.travel
       # den.aspects.prime
     ];

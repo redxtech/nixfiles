@@ -198,8 +198,11 @@
         home-manager.useUserPackages = true;
         # home-manager.backupFileExtension = "bak";
 
-        # from hardware-configuration.nix
-        boot.kernelModules = [ "kvm-amd" ];
+        # from hardware-configuration.nix; nct6775 exposes NCT6797D fan/pump and board sensors
+        boot.kernelModules = [
+          "kvm-amd"
+          "nct6775"
+        ];
         boot.initrd.availableKernelModules = [ "usb_storage" ];
       };
 

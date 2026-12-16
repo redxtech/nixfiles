@@ -37,8 +37,8 @@
 
           extraPackages = with pkgs; [ mangohud ];
           extraCompatPackages = [
-            inputs'.chaotic.packages.proton-cachyos
-            inputs'.chaotic.packages.proton-ge-custom # instead of pkgs.proton-ge-bin
+            inputs'.chaotic.packages.proton-cachyos-bin_edge
+            inputs'.chaotic.packages.proton-ge-bin_edge # instead of pkgs.proton-ge-bin
           ];
         };
 
@@ -75,10 +75,6 @@
         environment.systemPackages = with pkgs; [
           steamcmd
           steam-tui
-
-          # want these available outside of steam too
-          inputs'.chaotic.packages.proton-cachyos
-          inputs'.chaotic.packages.proton-ge-custom
         ];
 
         nixpkgs.config.packageOverrides = pkgs: {
