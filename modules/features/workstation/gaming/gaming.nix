@@ -14,8 +14,9 @@
 
     nixos =
       {
-        host,
+        self',
         inputs',
+        host,
         pkgs,
         ...
       }:
@@ -38,6 +39,7 @@
             SDL2
           ]
           ++ lib.optionals host.settings.gaming.extraLaunchers [
+            self'.packages.americas-launcher # community runner launcher
             heroic # epic games launcher
             umu-launcher # launch games with proton outside of steam
             faugus-launcher # gui for umu-launcher
