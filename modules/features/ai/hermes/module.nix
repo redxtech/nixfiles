@@ -111,35 +111,6 @@
         ++ lib.mapAttrsToList (name: value: "${name}=${value}") cfg.environment
         ++ lib.mapAttrsToList (name: value: "${name}=${value}") extraEnvironment
         ++ [ "HERMES_MANAGED_DIR=${cfg.managedDirectory}" ];
-      formatSocketAddress =
-        host: port:
-        let
-          bareHost = lib.removePrefix "[" (lib.removeSuffix "]" host);
-          formattedHost = if lib.hasInfix ":" bareHost then "[${bareHost}]" else bareHost;
-        in
-        "${formattedHost}:${toString port}";
-      # Hermes derives its authentication and Host-header policy from the bind host, so the
-      # backend must retain the configured host even though wildcard listeners are dialed via loopback.
-      dashboardBackendHost =
-        if cfg.dashboard.host == "0.0.0.0" then
-          "127.0.0.1"
-        else if cfg.dashboard.host == "::" then
-          "::1"
-        else
-          cfg.dashboard.host;
-      dashboardSocketAddress = formatSocketAddress cfg.dashboard.host cfg.dashboard.port;
-      dashboardBackendAddress = formatSocketAddress dashboardBackendHost cfg.dashboard.backendPort;
-      dashboardReadyCheck = pkgs.writeShellScript "wait-for-hermes-dashboard" ''
-        for _attempt in {1..300}; do
-          if (exec 3<>"/dev/tcp/${dashboardBackendHost}/${toString cfg.dashboard.backendPort}") 2>/dev/null; then
-            exit 0
-          fi
-          ${pkgs.coreutils}/bin/sleep 0.1
-        done
-
-        echo "Hermes dashboard did not become ready at ${dashboardBackendAddress}" >&2
-        exit 1
-      '';
 
       mkGatewayService =
         {
@@ -217,12 +188,7 @@
       gatewayPorts =
         lib.optional cfg.gateway.enable cfg.gateway.port
         ++ lib.mapAttrsToList (_profile: gateway: gateway.port) cfg.profileGateways;
-      servicePorts =
-        gatewayPorts
-        ++ lib.optionals cfg.dashboard.enable [
-          cfg.dashboard.port
-          cfg.dashboard.backendPort
-        ];
+      servicePorts = gatewayPorts ++ lib.optional cfg.webapp.enable cfg.webapp.port;
       invalidProfileNames = lib.filter (
         profile: profile == "default" || builtins.match "[a-z0-9][a-z0-9_-]{0,63}" profile == null
       ) (builtins.attrNames cfg.profileGateways);
@@ -239,13 +205,19 @@
         in
         ''
           run mkdir -p ${lib.escapeShellArg pluginDirectory}
-          run find ${lib.escapeShellArg pluginDirectory} -maxdepth 1 -type l -name 'nix-managed-*' -delete
+          run find ${lib.escapeShellArg pluginDirectory} -mindepth 1 -maxdepth 1 -name 'nix-managed-*' -exec rm -rf {} +
           ${lib.concatMapStringsSep "\n" (plugin: ''
             if [ ! -f ${lib.escapeShellArg "${plugin}/plugin.yaml"} ]; then
               echo "extraPlugins entry '${plugin}' has no plugin.yaml" >&2
               exit 1
             fi
-            run ln -sfn ${lib.escapeShellArg (toString plugin)} ${lib.escapeShellArg "${pluginDirectory}/nix-managed-${lib.getName plugin}"}
+            # providers/plugin_reload.py snapshots model-provider plugins with copytree + rename,
+            # which fails with EACCES when the copied directory inherits 0555 from /nix/store.
+            if ${lib.getExe pkgs.gnugrep} -Eq ${lib.escapeShellArg ''^[[:space:]]*kind:[[:space:]]*["']?model-provider["']?([[:space:]]|#|$)''} ${lib.escapeShellArg "${plugin}/plugin.yaml"}; then
+              run cp -rL --no-preserve=mode ${lib.escapeShellArg (toString plugin)} ${lib.escapeShellArg "${pluginDirectory}/nix-managed-${lib.getName plugin}"}
+            else
+              run ln -sfn ${lib.escapeShellArg (toString plugin)} ${lib.escapeShellArg "${pluginDirectory}/nix-managed-${lib.getName plugin}"}
+            fi
           '') cfg.extraPlugins}
           run ln -sfn nix-managed-honcho ${honchoPath}
         '';
@@ -254,31 +226,25 @@
       options.services.hermes-agent = {
         enable = lib.mkEnableOption "Hermes Agent gateway service";
 
-        dashboard = {
-          enable = lib.mkEnableOption "Hermes Agent web dashboard";
-
-          port = lib.mkOption {
-            type = lib.types.port;
-            default = 9119;
-            description = "Port used by the Hermes Agent web dashboard";
-          };
+        webapp = {
+          enable = lib.mkEnableOption "Hermes Agent gateway webapp";
 
           host = lib.mkOption {
             type = lib.types.str;
-            default = "0.0.0.0";
-            description = "Host used by the Hermes Agent web dashboard";
+            default = "127.0.0.1";
+            description = "Bind host used by the Hermes Agent gateway webapp listener";
           };
 
-          backendPort = lib.mkOption {
+          port = lib.mkOption {
             type = lib.types.port;
-            default = 19119;
-            description = "Port used by the Hermes Agent web dashboard behind its socket proxy";
+            default = 9120;
+            description = "Port used by the Hermes Agent gateway webapp listener";
           };
 
-          idleTimeout = lib.mkOption {
-            type = lib.types.str;
-            default = "5min";
-            description = "Time without dashboard connections before stopping its socket proxy and backend";
+          publicUrl = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            description = "Public URL where the Hermes Agent gateway webapp is served behind a reverse proxy or tunnel";
           };
         };
 
@@ -525,6 +491,10 @@
                   message = "services.hermes-agent.documents contains invalid filenames: ${toString invalidDocumentNames}";
                 }
                 {
+                  assertion = !cfg.webapp.enable || cfg.gateway.enable;
+                  message = "services.hermes-agent.webapp.enable requires services.hermes-agent.gateway.enable";
+                }
+                {
                   assertion = !(cfg.environment ? HERMES_MANAGED);
                   message = "services.hermes-agent.environment must not set HERMES_MANAGED because Hermes configuration is mutable";
                 }
@@ -596,88 +566,12 @@
               ) cfg.profileGateways;
           }
 
-          (lib.mkIf cfg.dashboard.enable {
-            systemd.user = {
-              sockets.hermes-dashboard = {
-                Unit = {
-                  Description = "Hermes Agent Web Dashboard Socket";
-                  ConditionPathExists = [ "!${hermesHome}/.managed" ];
-                };
-
-                Socket = {
-                  ListenStream = dashboardSocketAddress;
-                  Service = "hermes-dashboard-proxy.service";
-                };
-
-                Install.WantedBy = [ "sockets.target" ];
-              };
-
-              services = {
-                hermes-dashboard = {
-                  Unit = {
-                    Description = "Hermes Agent Web Dashboard";
-                    After = lib.optional cfg.gateway.enable "hermes-agent.service";
-                    ConditionPathExists = [ "!${hermesHome}/.managed" ];
-                    StopWhenUnneeded = true;
-                  };
-
-                  Service = {
-                    Environment = serviceEnvironment hermesHome { };
-                    EnvironmentFile = cfg.environmentFiles;
-                    ExecStart = lib.escapeShellArgs [
-                      (lib.getExe cfg.finalPackage)
-                      "dashboard"
-                      "--host"
-                      cfg.dashboard.host
-                      "--port"
-                      (toString cfg.dashboard.backendPort)
-                      "--no-open"
-                    ];
-                    Restart = "always";
-                    RestartSec = 5;
-                    WorkingDirectory = cfg.workingDirectory;
-
-                    NoNewPrivileges = true;
-                    PrivateTmp = true;
-                    ProtectHome = false;
-                    ProtectSystem = "strict";
-                    ReadWritePaths = [
-                      hermesHome
-                      cfg.workingDirectory
-                    ];
-                  };
-                };
-
-                hermes-dashboard-proxy = {
-                  Unit = {
-                    Description = "Hermes Agent Web Dashboard Socket Proxy";
-                    Requires = [
-                      "hermes-dashboard.service"
-                      "hermes-dashboard.socket"
-                    ];
-                    After = [
-                      "hermes-dashboard.service"
-                      "hermes-dashboard.socket"
-                    ];
-                    ConditionPathExists = [ "!${hermesHome}/.managed" ];
-                  };
-
-                  Service = {
-                    ExecStartPre = dashboardReadyCheck;
-                    ExecStart = lib.escapeShellArgs [
-                      "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd"
-                      "--exit-idle-time=${cfg.dashboard.idleTimeout}"
-                      dashboardBackendAddress
-                    ];
-                    Restart = "on-failure";
-                    RestartSec = 1;
-
-                    NoNewPrivileges = true;
-                    PrivateTmp = true;
-                    ProtectHome = true;
-                    ProtectSystem = "strict";
-                  };
-                };
+          (lib.mkIf cfg.webapp.enable {
+            services.hermes-agent.managedSettings = {
+              webapp = {
+                enabled = true;
+                inherit (cfg.webapp) host port;
+                public_url = if cfg.webapp.publicUrl == null then "" else cfg.webapp.publicUrl;
               };
             };
           })

@@ -25,7 +25,6 @@
         secretsFile = ../../../secrets/hosts/bastion/secrets.yaml;
         protectedServices = [
           "agentsview"
-          "hermes"
           "traefik"
         ];
       };

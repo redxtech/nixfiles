@@ -1,10 +1,10 @@
-{ self, ... }:
+{ self, inputs, ... }:
 
 {
   den.aspects.hermes = {
     nixos = { host, config, ... }: {
       network.services.hermes =
-        config.home-manager.users.${host.settings.base.primaryUser}.services.hermes-agent.dashboard.port;
+        config.home-manager.users.${host.settings.base.primaryUser}.services.hermes-agent.webapp.port;
 
       # enable accessibility service for hermes computer_use skill
       services.gnome.at-spi2-core.enable = true;
@@ -16,6 +16,7 @@
         self',
         inputs',
         config,
+        osConfig,
         pkgs,
         lib,
         ...
@@ -32,6 +33,15 @@
         };
         honchoPlugin = pkgs.runCommand "honcho-1.0.0" { } ''
           ln -s ${honchoSource}/hermes-plugin-honcho "$out"
+        '';
+        officialPluginsSource = pkgs.fetchFromGitHub {
+          owner = "NousResearch";
+          repo = "hermes-official-plugins";
+          rev = "4ddf7c2c7ed6d4664e7c17b24f17c20e94225116";
+          hash = "sha256-PkS58HC1SPlC6RnNOhkLNt5Du+HwXV3eJtLgd57tR6U=";
+        };
+        googlePlugin = pkgs.runCommand "google-1.1.1" { } ''
+          ln -s ${officialPluginsSource}/google "$out"
         '';
         honchoSdk = hermesPythonPackages.buildPythonPackage {
           pname = "honcho-ai";
@@ -55,7 +65,8 @@
 
         services.hermes-agent = {
           enable = true;
-          # upstream's header-overlap patch targets newer patchelf, not nixpkgs' 0.15.2
+          # upstream's header-overlap patch targets newer patchelf, not nixpkgs' 0.15.2,
+          # and upstream packages.nix omits version so install-stamp.json defaults to 0.0.0
           package = inputs'.hermes-agent.packages.default.override (
             previous:
             lib.optionalAttrs (lib.versionOlder pkgs.patchelf.version "0.18") {
@@ -68,6 +79,10 @@
                 })
               ) previous.pmPackages;
             }
+            // lib.optionalAttrs ((previous.version or "0.0.0") == "0.0.0") {
+              version =
+                (builtins.fromTOML (builtins.readFile "${inputs.hermes-agent}/pyproject.toml")).project.version;
+            }
           );
           workingDirectory = "${config.home.homeDirectory}/Documents/personal";
           extraArgs = [
@@ -76,7 +91,10 @@
             "--external-supervisor"
           ];
 
-          dashboard.enable = true;
+          webapp = {
+            enable = true;
+            publicUrl = "https://hermes.${osConfig.networking.fqdn}";
+          };
           gateway.port = 8642;
 
           documents."AGENTS.md" = ../agents/AGENTS.md;
@@ -151,6 +169,7 @@
               hash = "sha256-yJ1Nn+su7YbKd+cgVOizXChzLbKHqTprSprF1p9/HYk=";
             })
             honchoPlugin
+            googlePlugin
           ];
 
           extraPythonPackages = [
@@ -184,18 +203,6 @@
         };
 
         home.packages = [ config.services.hermes-agent.desktopPackage ];
-
-        home.file.".hermes/dashboard-themes/clean-webui.yaml" = {
-          force = true;
-          source = "${
-            pkgs.fetchFromGitHub {
-              owner = "fplanque";
-              repo = "hermes-agent-dashboard-theme-clean";
-              rev = "e7d58098f3a3ffc6866e59f4f054fa64c09913e0";
-              hash = "sha256-DDBws/rdcwCaUJ2TeGIuaDR0EaDrI0qGs7LhYxHAd9A=";
-            }
-          }/clean-webui.yaml";
-        };
 
         sops.secrets."hermes.env".sopsFile = ../../../../secrets/users/gabe/hermes.yaml;
       };
